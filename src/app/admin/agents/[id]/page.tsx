@@ -1372,6 +1372,16 @@ export default function AgentDetailPage() {
                           </div>
 
                           <div className="rounded-xl bg-dash-bg p-3.5">
+                            <div className="flex items-center justify-between">
+                              <p className="text-[11px] font-bold uppercase text-dash-subtle">BSB Code</p>
+                              {Boolean(invoicing?.bsb_code) && (
+                                <button type="button" onClick={() => copyValue(String(invoicing?.bsb_code), "BSB Code")} className="text-dash-muted hover:text-dash-brand" title="Copy"><Copy size={13} /></button>
+                              )}
+                            </div>
+                            <p className="mt-1 font-mono text-sm font-bold text-dash-text">{valueText(invoicing?.bsb_code as DetailValue)}</p>
+                          </div>
+
+                          <div className="rounded-xl bg-dash-bg p-3.5">
                             <p className="text-[11px] font-bold uppercase text-dash-subtle">Settlement Country</p>
                             <p className="mt-1 text-sm font-bold text-dash-text">
                               {getCountryName(invoicing?.country_id as DetailValue)}

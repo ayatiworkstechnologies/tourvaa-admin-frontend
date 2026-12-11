@@ -10,6 +10,7 @@ export type GlobalDiscount = {
   country_name?: string | null;
   discount_name: string;
   discount_code?: string | null;
+  assigned_customer_id?: number | null;
   discount_type: "percentage" | "fixed";
   discount_value: number;
   discount_scope: "tour" | "category" | "country" | "all_tours";

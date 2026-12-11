@@ -37,6 +37,7 @@ const SCOPES: { value: GlobalDiscount["discount_scope"]; label: string }[] = [
 const empty = (): GlobalDiscount => ({
   discount_name: "",
   discount_code: null,
+  assigned_customer_id: null,
   discount_type: "percentage",
   discount_value: 10,
   discount_scope: "all_tours",
@@ -398,7 +399,7 @@ export default function DiscountsPage() {
 
                 <label className="md:col-span-2">
                   <span className="mb-1 block text-xs font-bold uppercase text-dash-subtle">Application mode</span>
-                  <select value={applicationMode} onChange={(event) => { const mode = event.target.value as "automatic" | "code"; setApplicationMode(mode); if (mode === "automatic") setEditing((p) => p ? { ...p, discount_code: null } : p); }} className={inputClass}>
+                  <select value={applicationMode} onChange={(event) => { const mode = event.target.value as "automatic" | "code"; setApplicationMode(mode); if (mode === "automatic") setEditing((p) => p ? { ...p, discount_code: null, assigned_customer_id: null } : p); }} className={inputClass}>
                     <option value="automatic">Automatic - applied in eligible carts</option>
                     <option value="code">Promo code - customer must enter a code</option>
                   </select>
@@ -409,6 +410,15 @@ export default function DiscountsPage() {
                     <input value={editing.discount_code ?? ""}
                       onChange={(e) => setEditing((p) => (p ? { ...p, discount_code: e.target.value.toUpperCase() } : p))}
                       placeholder="SUMMER25" className={inputClass} />
+                  </label>
+                )}
+                {applicationMode === "code" && (
+                  <label>
+                    <span className="mb-1 block text-xs font-bold uppercase text-dash-subtle">Assigned customer ID</span>
+                    <input type="number" min={1} value={editing.assigned_customer_id ?? ""}
+                      onChange={(event) => setEditing((previous) => previous ? { ...previous, assigned_customer_id: event.target.value ? Number(event.target.value) : null } : previous)}
+                      placeholder="Optional" className={inputClass} />
+                    <span className="mt-1 block text-xs text-dash-subtle">Set an active customer ID to restrict this code to that account. The API verifies the account.</span>
                   </label>
                 )}
                 {applicationMode === "code" && (

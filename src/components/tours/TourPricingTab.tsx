@@ -14,6 +14,7 @@ import Loader from "@/components/ui/Loader";
 import CurrencySelect from "@/components/ui/CurrencySelect";
 import { numberInputValue, parseNumberInput, sanitizeNumber } from "@/lib/utils/numberInput";
 import { isTourvaaDiscount } from "@/lib/tours/discountSource";
+import { calculateAdminPricingPreview, isPricingPreviewDiscountEligible } from "@/lib/tours/adminPricingPreview";
 import { useCurrency } from "@/hooks/useCurrency";
 
 const STATUSES = ["active", "inactive"];
@@ -27,50 +28,7 @@ const emptySlab = (defaults: { currency: string; commission: number }): PricingS
   currency: defaults.currency, status: "active",
 });
 
-/** Storefront (customer) price = supplier price + Tourvaa markup -- same
- * formula as the backend (app.utils.money.apply_markup), used for live
- * previews in the slab editor before saving. */
-function withMarkup(price: number | null | undefined, markupPercent: number | null | undefined) {
-  return Math.round(Number(price ?? 0) * (1 + Number(markupPercent ?? 0) / 100) * 100) / 100;
-}
-
 const money = (value: number) => Math.round(value * 100) / 100;
-
-/** Mirrors the published-price rule: the customer pays the original supplier
- * rate plus Tourvaa markup. Supplier offers and commission change settlement
- * only, while a Tourvaa offer can reduce the customer-facing price. */
-function markupFinancials(
-  supplierListPrice: number,
-  supplierDiscountPercent: number,
-  supplierCommissionPercent: number,
-  markupPercent: number,
-  tourvaaDiscountPercent: number,
-) {
-  // 900 with a 10% supplier offer and 10% commission is 900 -> 810 -> 729.
-  const supplierPriceToTourvaa = money(supplierListPrice * (1 - supplierDiscountPercent / 100));
-  const supplierPayout = money(supplierPriceToTourvaa * (1 - supplierCommissionPercent / 100));
-  const storefrontPrice = withMarkup(supplierListPrice, markupPercent);
-  const customerPrice = money(storefrontPrice * (1 - tourvaaDiscountPercent / 100));
-  const markupAmount = money(storefrontPrice - supplierListPrice);
-  const commissionAmount = money(supplierPriceToTourvaa - supplierPayout);
-  const grossProfit = money(storefrontPrice - supplierPayout);
-  // Do not subtract the customer-price reduction from the profit column.
-  // Example: $243 gross profit with a 15% Tourvaa offer deducts $36.45,
-  // leaving $206.55. The storefront price remains discounted separately.
-  const tourvaaDiscountAmount = money(grossProfit * (tourvaaDiscountPercent / 100));
-  const netProfit = money(grossProfit - tourvaaDiscountAmount);
-  return {
-    supplierPriceToTourvaa,
-    supplierPayout,
-    storefrontPrice,
-    customerPrice,
-    markupAmount,
-    commissionAmount,
-    tourvaaDiscountAmount,
-    grossProfit,
-    netProfit,
-  };
-}
 
 function SectionCard({
   icon: Icon,
@@ -171,18 +129,10 @@ export default function TourPricingTab({
 
   const loadDiscountPreview = useCallback(async (startingPrice = 0) => {
     try {
-      const now = new Date();
-      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
       const discounts = await getDiscounts(tourId);
       // For preview in the admin/supplier editor: show active discounts configured
-      // for this tour (status active and not expired in the past).
-      const active = discounts
-        .filter((item) => {
-          if (item.status !== "active") return false;
-          if (item.end_date && new Date(item.end_date) < today) return false;
-          if (item.usage_limit != null && Number(item.used_count ?? 0) >= Number(item.usage_limit)) return false;
-          return true;
-        });
+      // for this tour whose start/end dates and usage limits are currently valid.
+      const active = discounts.filter((item) => isPricingPreviewDiscountEligible(item));
 
       const percent = (item: TourDiscount) => Math.min(90, item.discount_type === "percentage"
         ? Number(item.discount_value)
@@ -314,15 +264,15 @@ export default function TourPricingTab({
   // The markup actually applied to a slab.
   const effectiveMarkup = (slab: PricingSlab) => (slab.admin_markup_value ?? inheritedMarkup);
   const afterSupplierDiscount = (price: number | null | undefined) => money(Number(price ?? 0) * (1 - Number(supplierDiscountPercent ?? 0) / 100));
-  // The slab modal previews the exact published-price rule: customer price
-  // is the original supplier rate plus the effective markup.
+  // The slab modal uses the same sequential discount and markup calculation
+  // as the publishable price table.
   const editingFinancials = editing ? {
-    adult: markupFinancials(
+    adult: calculateAdminPricingPreview(
       sanitizeNumber(editing.adult_price), Number(supplierDiscountPercent ?? 0),
       Number(editing.commission_percentage ?? resolvedFloor), Number(effectiveMarkup(editing)),
       Number(tourvaaDiscountPercent ?? 0),
     ),
-    child: markupFinancials(
+    child: calculateAdminPricingPreview(
       sanitizeNumber(editing.child_price), Number(supplierDiscountPercent ?? 0),
       Number(editing.commission_percentage ?? resolvedFloor), Number(effectiveMarkup(editing)),
       Number(tourvaaDiscountPercent ?? 0),
@@ -500,10 +450,10 @@ export default function TourPricingTab({
               const childOrig = Number(r.child_price ?? 0);
               const mkp = effectiveMarkup(r);
               const commissionPercent = Number(r.commission_percentage ?? 0);
-              const adultFinancials = markupFinancials(adultOrig, Number(supplierDiscountPercent ?? 0), commissionPercent, Number(mkp), Number(tourvaaDiscountPercent ?? 0));
-              const childFinancials = markupFinancials(childOrig, Number(supplierDiscountPercent ?? 0), commissionPercent, Number(mkp), Number(tourvaaDiscountPercent ?? 0));
-              const { supplierPriceToTourvaa: adultToTourvaa, supplierPayout: adultSupplierPayout, storefrontPrice: adultStorefront, customerPrice: adultFinal, grossProfit: adultGrossProfit, tourvaaDiscountAmount: adultTourvaaDiscountAmount, netProfit: adultProfit } = adultFinancials;
-              const { supplierPriceToTourvaa: childToTourvaa, supplierPayout: childSupplierPayout, storefrontPrice: childStorefront, customerPrice: childFinal, grossProfit: childGrossProfit, tourvaaDiscountAmount: childTourvaaDiscountAmount, netProfit: childProfit } = childFinancials;
+              const adultFinancials = calculateAdminPricingPreview(adultOrig, Number(supplierDiscountPercent ?? 0), commissionPercent, Number(mkp), Number(tourvaaDiscountPercent ?? 0));
+              const childFinancials = calculateAdminPricingPreview(childOrig, Number(supplierDiscountPercent ?? 0), commissionPercent, Number(mkp), Number(tourvaaDiscountPercent ?? 0));
+              const { supplierPriceToTourvaa: adultToTourvaa, supplierPayout: adultSupplierPayout, storefrontPrice: adultStorefront, customerPrice: adultFinal, netProfit: adultProfit } = adultFinancials;
+              const { supplierPriceToTourvaa: childToTourvaa, supplierPayout: childSupplierPayout, storefrontPrice: childStorefront, customerPrice: childFinal, netProfit: childProfit } = childFinancials;
               return (
                 <tr key={r.id ?? idx} className="transition-colors hover:bg-dash-bg/40">
                   <td className="px-4 py-3.5 align-middle">
@@ -514,45 +464,27 @@ export default function TourPricingTab({
                   {/* Adult Supplier Price to Tourvaa */}
                   <td className="border-l border-dash-border-soft/60 px-4 py-3.5 align-middle">
                     <div className="flex flex-col">
-                      {commissionPercent ? (
-                        <>
-                          <span className="text-base font-black text-dash-body">{fmt(adultSupplierPayout, r.currency)}</span>
-                          <span className="mt-1 flex items-center gap-1.5 text-[11px] text-dash-subtle">
-                            <span className="line-through">{fmt(adultToTourvaa, r.currency)}</span>
-                            <span className="rounded bg-violet-50 px-1 py-0.5 text-[10px] font-bold text-violet-700">-{commissionPercent}% commission</span>
-                          </span>
-                          <span className="text-[10px] font-semibold text-dash-subtle">Supplier payout</span>
-                        </>
-                      ) : null}
+                      <span className="text-base font-black text-dash-body">{fmt(adultToTourvaa, r.currency)}</span>
+                      {commissionPercent > 0 && <span className="text-[10px] font-semibold text-dash-subtle">Supplier payout after commission: {fmt(adultSupplierPayout, r.currency)}</span>}
                       {supplierDiscountPercent ? (
-                        <span className={`${commissionPercent ? "mt-1 " : ""}flex items-center gap-1.5 text-[11px] text-dash-subtle`}>
+                        <span className="flex items-center gap-1.5 text-[11px] text-dash-subtle">
                           <span className="line-through">{fmt(adultOrig, r.currency)}</span>
                           <span className="rounded bg-amber-50 px-1 py-0.5 text-[10px] font-bold text-amber-700">-{supplierDiscountPercent}%</span>
                         </span>
                       ) : null}
-                      {!commissionPercent && <span className="text-xs font-semibold text-dash-text">{fmt(adultToTourvaa, r.currency)}</span>}
                     </div>
                   </td>
                   {/* Child Supplier Price to Tourvaa */}
                   <td className="border-r border-dash-border-soft/60 px-4 py-3.5 align-middle">
                     <div className="flex flex-col">
-                      {commissionPercent ? (
-                        <>
-                          <span className="text-base font-black text-dash-body">{fmt(childSupplierPayout, r.currency)}</span>
-                          <span className="mt-1 flex items-center gap-1.5 text-[11px] text-dash-subtle">
-                            <span className="line-through">{fmt(childToTourvaa, r.currency)}</span>
-                            <span className="rounded bg-violet-50 px-1 py-0.5 text-[10px] font-bold text-violet-700">-{commissionPercent}% commission</span>
-                          </span>
-                          <span className="text-[10px] font-semibold text-dash-subtle">Supplier payout</span>
-                        </>
-                      ) : null}
+                      <span className="text-base font-black text-dash-body">{fmt(childToTourvaa, r.currency)}</span>
+                      {commissionPercent > 0 && <span className="text-[10px] font-semibold text-dash-subtle">Supplier payout after commission: {fmt(childSupplierPayout, r.currency)}</span>}
                       {supplierDiscountPercent ? (
-                        <span className={`${commissionPercent ? "mt-1 " : ""}flex items-center gap-1.5 text-[11px] text-dash-subtle`}>
+                        <span className="flex items-center gap-1.5 text-[11px] text-dash-subtle">
                           <span className="line-through">{fmt(childOrig, r.currency)}</span>
                           <span className="rounded bg-amber-50 px-1 py-0.5 text-[10px] font-bold text-amber-700">-{supplierDiscountPercent}%</span>
                         </span>
                       ) : null}
-                      {!commissionPercent && <span className="text-xs font-semibold text-dash-muted">{fmt(childToTourvaa, r.currency)}</span>}
                     </div>
                   </td>
                   {/* Markup % */}
@@ -561,24 +493,19 @@ export default function TourPricingTab({
                       <span className="inline-flex items-center gap-1 rounded-full border border-dash-border bg-dash-bg px-2.5 py-0.5 text-xs font-bold text-dash-body">
                         <Percent size={10} />{Number(mkp)}%
                       </span>
-                      <span className="mt-1 text-[10px] font-semibold text-violet-700">+ {commissionPercent}% commission</span>
-                      <span className={`mt-0.5 text-[10px] font-semibold ${r.admin_markup_value != null ? "text-amber-600" : tourMarkup != null ? "text-dash-brand" : "text-dash-subtle"}`}>
-                        {r.admin_markup_value != null ? "This slab" : tourMarkup != null ? "Tour" : "Default"}
-                      </span>
+                      {commissionPercent > 0 && <span className="mt-1 text-[10px] font-semibold text-violet-700">{commissionPercent}% commission</span>}
                     </div>
                   </td>
                   {/* Tourvaa Profit - Adult */}
                   <td className="border-l border-dash-border-soft/60 px-4 py-3.5 align-middle">
                     <div className="flex flex-col">
                       <span className={`text-sm font-black ${adultProfit < 0 ? "text-rose-600" : "text-dash-brand"}`}>{fmt(adultProfit, r.currency)}</span>
-                      <span className="text-[10px] font-semibold text-dash-subtle">Customer price less supplier payout {fmt(adultGrossProfit, r.currency)}{tourvaaDiscountPercent ? ` − discount ${fmt(adultTourvaaDiscountAmount, r.currency)}` : ""}</span>
                     </div>
                   </td>
                   {/* Tourvaa Profit - Child */}
                   <td className="border-r border-dash-border-soft/60 px-4 py-3.5 align-middle">
                     <div className="flex flex-col">
                       <span className={`text-sm font-black ${childProfit < 0 ? "text-rose-600" : "text-dash-brand"}`}>{fmt(childProfit, r.currency)}</span>
-                      <span className="text-[10px] font-semibold text-dash-subtle">Customer price less supplier payout {fmt(childGrossProfit, r.currency)}{tourvaaDiscountPercent ? ` − discount ${fmt(childTourvaaDiscountAmount, r.currency)}` : ""}</span>
                     </div>
                   </td>
                   {/* Adult Customer Price (Storefront) */}
@@ -587,10 +514,10 @@ export default function TourPricingTab({
                       <span className="text-sm font-black text-emerald-700">
                         {fmt(adultFinal, r.currency)}
                       </span>
-                      {tourvaaDiscountPercent ? (
+                      {supplierDiscountPercent || tourvaaDiscountPercent ? (
                         <span className="flex items-center gap-1.5 text-[11px] text-dash-subtle">
-                          <span className="line-through">{fmt(adultStorefront, r.currency)}</span>
-                          <span className="rounded bg-amber-50 px-1 py-0.5 text-[10px] font-bold text-amber-700">-{tourvaaDiscountPercent}%</span>
+                          <span className="line-through text-red-600">{fmt(adultStorefront, r.currency)}</span>
+                          <span className="rounded bg-red-50 px-1 py-0.5 text-[10px] font-bold text-red-700">-{Number(tourvaaDiscountPercent ?? 0) > 0 ? Number(tourvaaDiscountPercent) : Number(supplierDiscountPercent ?? 0)}%</span>
                         </span>
                       ) : null}
                     </div>
@@ -601,10 +528,10 @@ export default function TourPricingTab({
                       <span className="text-sm font-black text-emerald-600">
                         {fmt(childFinal, r.currency)}
                       </span>
-                      {tourvaaDiscountPercent ? (
+                      {supplierDiscountPercent || tourvaaDiscountPercent ? (
                         <span className="flex items-center gap-1.5 text-[11px] text-dash-subtle">
-                          <span className="line-through">{fmt(childStorefront, r.currency)}</span>
-                          <span className="rounded bg-amber-50 px-1 py-0.5 text-[10px] font-bold text-amber-700">-{tourvaaDiscountPercent}%</span>
+                          <span className="line-through text-red-600">{fmt(childStorefront, r.currency)}</span>
+                          <span className="rounded bg-red-50 px-1 py-0.5 text-[10px] font-bold text-red-700">-{Number(tourvaaDiscountPercent ?? 0) > 0 ? Number(tourvaaDiscountPercent) : Number(supplierDiscountPercent ?? 0)}%</span>
                         </span>
                       ) : null}
                     </div>
@@ -662,7 +589,7 @@ export default function TourPricingTab({
                 // Admin sees full detail of both discount layers.
                 supplierDiscountPercent && tourvaaDiscountPercent ? (
                   <>
-                    <strong>{supplierDiscountPercent}% supplier discount</strong> is applied to supplier prices to TourVaa, then <strong>{tourvaaDiscountPercent}% TourVaa discount</strong> is applied to the storefront price and deducted from TourVaa profit.
+                    <strong>{supplierDiscountPercent}% supplier discount</strong> is applied before markup, then the <strong>{tourvaaDiscountPercent}% TourVaa discount</strong> is applied to the resulting storefront price.
                   </>
                 ) : supplierDiscountPercent ? (
                   <>
@@ -797,7 +724,7 @@ export default function TourPricingTab({
             <strong className="text-dash-body">Note:</strong>{" "}
             {isSupplier
               ? "Adult/child price is the price supplied to Tourvaa. Tourvaa commission is deducted to calculate what you receive; an active discount is shown as a crossed-out original and its discounted price."
-              : "Supplier offer and Tourvaa commission are deducted first. The storefront price then adds Tourvaa's markup to the supplier payout."}
+              : "Apply an eligible supplier offer to the supplier price before adding TourVaa markup. Commission affects supplier payout only; an eligible TourVaa offer is applied to the storefront price after markup."}
           </span>
         </p>
       </SectionCard>

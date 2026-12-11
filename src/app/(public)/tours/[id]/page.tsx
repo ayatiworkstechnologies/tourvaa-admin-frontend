@@ -17,6 +17,7 @@ import {
   PublicTourDetail,
 } from "@/lib/api/publicClient";
 import { mediaUrl } from "@/lib/utils/mediaUrl";
+import { departureMonthFromParams, validTravelDate, validTravellerCount } from "@/lib/utils/tourSearchParams";
 import { useAuthContext } from "@/providers/AuthProvider";
 import { useTravelStore } from "@/providers/TravelStoreProvider";
 import { publicTourUrl } from "@/lib/utils/tourUrl";
@@ -224,12 +225,13 @@ export default function TourDetailPage() {
   const [showModal, setShowModal] = useState(false);
   const [pendingBookingPath, setPendingBookingPath] = useState("");
   const loadedTourKeyRef = useRef<string | null>(null);
-  const requestedTravelDate = searchParams.get("travel_date") ?? "";
-  const [priceTravelDate, setPriceTravelDate] = useState(requestedTravelDate);
-  useEffect(() => { setPriceTravelDate(requestedTravelDate); }, [requestedTravelDate]);
+  const searchQuery = searchParams.toString();
+  const requestedTravelDate = validTravelDate(searchParams.get("travel_date"));
+  const [priceDateSelection, setPriceDateSelection] = useState({ query: searchQuery, date: requestedTravelDate });
+  const priceTravelDate = priceDateSelection.query === searchQuery ? priceDateSelection.date : requestedTravelDate;
   const handleTravelDateChange = useCallback((travelDate: string) => {
-    setPriceTravelDate((current) => current === travelDate ? current : travelDate);
-  }, []);
+    setPriceDateSelection({ query: searchQuery, date: travelDate });
+  }, [searchQuery]);
 
   // A supplier/admin can approve calendar and availability changes while a
   // customer already has this public tour open. Re-fetch while the tab is
@@ -275,8 +277,9 @@ export default function TourDetailPage() {
     fetchPublicTourDetail(tourKey, routeSlug ? routeId : undefined, priceTravelDate || undefined)
       .then((data) => {
         if (!active) return;
-        if (routeId && /^\d+$/.test(routeId))
-          router.replace(publicTourUrl(data), { scroll: false });
+        if (routeId && /^\d+$/.test(routeId)) {
+          router.replace(`${publicTourUrl(data)}${searchQuery ? `?${searchQuery}` : ""}`, { scroll: false });
+        }
         setTour({
           ...data,
           itineraries: data.itineraries ?? [],
@@ -372,13 +375,10 @@ export default function TourDetailPage() {
     isCustomer ||
     (isAgent &&
       (hasPermission("bookings.create") || hasPermission("create-bookings")));
-  const initialTravelDate = searchParams.get("travel_date") ?? "";
-  const initialAdults = Math.max(1, Number(searchParams.get("adults") || 1));
-  const initialChildren = Math.max(
-    0,
-    Number(searchParams.get("children") || 0),
-  );
-  const returnQuery = searchParams.toString();
+  const initialDepartureMonth = departureMonthFromParams(searchParams);
+  const initialAdults = validTravellerCount(searchParams.get("adults"), 1) ?? 1;
+  const initialChildren = validTravellerCount(searchParams.get("children"), 0) ?? 0;
+  const returnQuery = searchQuery;
   const returnPath = `/booking/${tour.id}${returnQuery ? `?${returnQuery}` : ""}`;
 
   const handleBookClick = async (selection?: {
@@ -441,9 +441,11 @@ export default function TourDetailPage() {
   const wishlisted = isWishlisted(tour.id);
   return (
     <TourDetailExperience
+      key={`${tour.id}:${searchQuery}`}
       tour={tour}
       images={allImages}
-      initialTravelDate={priceTravelDate || initialTravelDate}
+      initialTravelDate={priceTravelDate}
+      initialDepartureMonth={initialDepartureMonth}
       initialAdults={initialAdults}
       initialChildren={initialChildren}
       onTravelDateChange={handleTravelDateChange}

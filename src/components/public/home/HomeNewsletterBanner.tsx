@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Image from "next/image";
 import { LuArrowRight as ArrowRight } from "react-icons/lu";
 import { NewsletterBannerBlock, fetchContentBlock, subscribeNewsletter } from "@/lib/api/publicClient";
+import { mediaUrl } from "@/lib/utils/mediaUrl";
 
 export interface HomeNewsletterBannerProps {
   initialData?: Partial<NewsletterBannerBlock>;
@@ -17,8 +19,10 @@ export default function HomeNewsletterBanner({
   badge: propBadge,
   heading: propHeading,
   subtitle: propSubtitle,
+  image: propImage,
 }: HomeNewsletterBannerProps) {
   const [data, setData] = useState<Partial<NewsletterBannerBlock>>(initialData || {});
+  const [failedImage, setFailedImage] = useState<string | null>(null);
 
   useEffect(() => {
     if (initialData && Object.keys(initialData).length > 0) {
@@ -46,6 +50,7 @@ export default function HomeNewsletterBanner({
     propSubtitle ||
     data.subtitle ||
     "Subscribe to our newsletter for exclusive deals, insider tips, and travel inspiration.";
+  const image = mediaUrl(propImage || data.image);
 
   const [email, setEmail] = useState("");
   const [subscribing, setSubscribing] = useState(false);
@@ -102,6 +107,18 @@ export default function HomeNewsletterBanner({
 
             {/* Right Registration / Newsletter Form */}
             <div className="w-full lg:max-w-md">
+              {image && failedImage !== image && (
+                <div className="relative mb-5 aspect-video w-full overflow-hidden rounded-xl">
+                  <Image
+                    src={image}
+                    alt={`${heading} promotional artwork`}
+                    fill
+                    sizes="(max-width: 1023px) 100vw, 448px"
+                    className="object-cover"
+                    onError={() => setFailedImage(image)}
+                  />
+                </div>
+              )}
               <form
                 onSubmit={handleSubmit}
                 className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3"

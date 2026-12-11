@@ -59,6 +59,7 @@ type AgencyForm = {
   bank_branch: string;
   swift_code: string;
   iban: string;
+  bsb_code: string;
   billing_address: string;
 };
 
@@ -87,7 +88,7 @@ export default function AgencyDetailsTab({ onSaved }: { onSaved?: () => void }) 
     country_id: "",
     city_id: "",
     primary_contact_name: "", primary_contact_first_name: "", primary_contact_last_name: "", primary_contact_designation: "", primary_contact_email: "", primary_contact_phone: "", primary_contact_method: "",
-    preferred_payment_method: "", invoice_contact_name: "", invoice_email: "", invoice_phone: "", account_name: "", account_number: "", bank_name: "", bank_branch: "", swift_code: "", iban: "", billing_address: "",
+    preferred_payment_method: "", invoice_contact_name: "", invoice_email: "", invoice_phone: "", account_name: "", account_number: "", bank_name: "", bank_branch: "", swift_code: "", iban: "", bsb_code: "", billing_address: "",
   });
   const [phoneCountryIso, setPhoneCountryIso] = useState<CountryCode>("IN");
   const [phoneNumber, setPhoneNumber] = useState("");
@@ -152,7 +153,7 @@ export default function AgencyDetailsTab({ onSaved }: { onSaved?: () => void }) 
           country_id: String(a.country_id || ""),
           city_id: String(a.city_id || ""),
           primary_contact_name: String(primary?.contact_name || ""), primary_contact_first_name: String(primary?.first_name || ""), primary_contact_last_name: String(primary?.last_name || ""), primary_contact_designation: String(primary?.designation || ""), primary_contact_email: String(primary?.email || ""), primary_contact_phone: String(primary?.phone || ""), primary_contact_method: String(primary?.preferred_contact_method || ""),
-          preferred_payment_method: String(invoice.preferred_payment_method || ""), invoice_contact_name: String(invoice.contact_name || ""), invoice_email: String(invoice.email || ""), invoice_phone: String(invoice.phone || ""), account_name: String(invoice.account_name || ""), account_number: String(invoice.account_number || ""), bank_name: String(invoice.bank_name || ""), bank_branch: String(invoice.bank_branch || ""), swift_code: String(invoice.swift_code || ""), iban: String(invoice.iban || ""), billing_address: String(invoice.billing_address || ""),
+          preferred_payment_method: String(invoice.preferred_payment_method || ""), invoice_contact_name: String(invoice.contact_name || ""), invoice_email: String(invoice.email || ""), invoice_phone: String(invoice.phone || ""), account_name: String(invoice.account_name || ""), account_number: String(invoice.account_number || ""), bank_name: String(invoice.bank_name || ""), bank_branch: String(invoice.bank_branch || ""), swift_code: String(invoice.swift_code || ""), iban: String(invoice.iban || ""), bsb_code: String(invoice.bsb_code || ""), billing_address: String(invoice.billing_address || ""),
         });
       })
       .catch(() => setLoadError("Agency details could not be loaded. Please retry before editing."));
@@ -201,7 +202,7 @@ export default function AgencyDetailsTab({ onSaved }: { onSaved?: () => void }) 
           ...(form.invoice_contact_name ? {
             invoicing: {
               contact_name: form.invoice_contact_name, email: form.invoice_email, phone: invoicePhone, billing_address: form.billing_address,
-              ...(bankLocked ? {} : { preferred_payment_method: form.preferred_payment_method, account_name: form.account_name, account_number: form.account_number, bank_name: form.bank_name, bank_branch: form.bank_branch, swift_code: form.swift_code, iban: form.iban }),
+              ...(bankLocked ? {} : { preferred_payment_method: form.preferred_payment_method, account_name: form.account_name, account_number: form.account_number, bank_name: form.bank_name, bank_branch: form.bank_branch, swift_code: form.swift_code, iban: form.iban, bsb_code: form.bsb_code }),
             },
           } : {}),
         }),

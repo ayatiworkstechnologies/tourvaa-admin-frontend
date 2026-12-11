@@ -260,19 +260,21 @@ export default function AgentDashboardPage() {
                     : "bg-emerald-100 text-emerald-800 ring-emerald-200"
                 }`}
               >
-                {humanize(approvalStatus)} profile
+                {isPending ? "Pending Tourvaa Verification" : `${humanize(approvalStatus)} profile`}
               </Link>
             </div>
             <h1 className="mt-4 text-2xl font-black tracking-tight sm:text-[30px]">
-              {isPending ? `Welcome, ${firstName}` : `Good morning, ${firstName}`}
+              {isPending ? `Welcome, ${firstName}` : `Hello, ${firstName}`}
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-blue-50/80">
               {isPending
-                ? "Your account is active. Tourvaa is reviewing your agent profile before unlocking operational tools."
+                ? documentCount > 0
+                  ? "Documents submitted. Pending Tourvaa verification."
+                  : "Please upload verification documents for Tourvaa verification."
                 : "Create customer bookings, track sales performance, and manage every traveller relationship from one focused workspace."}
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
-              <Link
+              {/* <Link
                 href={isPending ? "/agent/profile?tab=documents" : "/agent/tours"}
                 className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-black text-[#173D7A] shadow-lg shadow-blue-950/15 transition hover:-translate-y-0.5"
               >
@@ -286,7 +288,7 @@ export default function AgentDashboardPage() {
                 >
                   <CalendarCheck size={15} /> Review bookings <ArrowRight size={14} />
                 </Link>
-              )}
+              )} */}
             </div>
           </div>
           <div className="grid min-w-[230px] grid-cols-2 gap-3 rounded-2xl border border-white/12 bg-white/8 p-4 backdrop-blur-sm">
@@ -347,7 +349,9 @@ export default function AgentDashboardPage() {
                   <FileCheck size={16} /> Upload documents
                 </Link>
                 <Link
-                  href="/agent/messages"
+                  href="/agent-contact"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-5 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50 transition"
                 >
                   <Headphones size={16} /> Contact support

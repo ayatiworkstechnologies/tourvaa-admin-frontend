@@ -435,7 +435,7 @@ function ApprovedSupplierDashboard() {
                   {humanize(approvalStatus)} profile
                 </Link>
               </div>
-              <h1 className="mt-4 text-2xl font-black tracking-tight sm:text-[30px]">Good morning, {firstName}</h1>
+              <h1 className="mt-4 text-2xl font-black tracking-tight sm:text-[30px]">Hello {firstName}</h1>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-emerald-50/80">
                 Manage your tours, respond to new bookings, and keep payouts moving from one focused workspace.
               </p>

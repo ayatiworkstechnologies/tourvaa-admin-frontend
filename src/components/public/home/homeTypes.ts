@@ -162,6 +162,7 @@ export function mapPublicTour(tour: PublicTour): Tour {
   ];
 
   const hasDiscount = Boolean(
+    !tour.has_fixed_discount &&
     tour.discount_percentage &&
       tour.original_price_per_person != null &&
       tour.discounted_price_per_person != null
@@ -176,7 +177,9 @@ export function mapPublicTour(tour: PublicTour): Tour {
   const originalPrice = hasDiscount
     ? tour.storefront_original_price_per_person ?? tour.original_price_per_person
     : null;
-  const discountBadge = tour.discount_percentage
+  const discountBadge = tour.has_fixed_discount
+    ? "Offer available"
+    : tour.discount_percentage
     ? `Save ${formatDiscountPercent(tour.discount_percentage)}%`
     : undefined;
 

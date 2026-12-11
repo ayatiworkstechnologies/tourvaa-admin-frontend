@@ -49,6 +49,13 @@ function buildDeal(ref: CmsDealTour, tour: PublicTour): DealCardItem {
   const calculatedDiscount = originalPrice && dealPrice && originalPrice > dealPrice
     ? Math.round(((originalPrice - dealPrice) / originalPrice) * 100)
     : null;
+  const effectivePercent = tour.discount_percentage ?? calculatedDiscount;
+  const cmsPercentageClaim = Number(ref.discount_percentage ?? 0) > 0 || Boolean(ref.deal_label?.match(/\d+(?:\.\d+)?\s*%/));
+  const dealLabel = tour.has_fixed_discount
+    ? (cmsPercentageClaim ? "Offer available" : ref.deal_label || "Offer available")
+    : effectivePercent != null
+      ? (cmsPercentageClaim ? `Save ${effectivePercent}%` : ref.deal_label || `Save ${effectivePercent}%`)
+      : (cmsPercentageClaim ? "Offer available" : ref.deal_label);
 
   return {
     id: tour.id,
@@ -60,8 +67,8 @@ function buildDeal(ref: CmsDealTour, tour: PublicTour): DealCardItem {
     currency: tour.currency || "USD",
     originalPrice: originalPrice && dealPrice && originalPrice > dealPrice ? originalPrice : null,
     dealPrice,
-    discountPercent: ref.discount_percentage ?? tour.discount_percentage ?? calculatedDiscount,
-    dealLabel: ref.deal_label || tour.tourvaa_discount_name || tour.supplier_discount_name || null,
+    discountPercent: tour.has_fixed_discount ? null : effectivePercent,
+    dealLabel: dealLabel || tour.tourvaa_discount_name || tour.supplier_discount_name || null,
     rating: tour.rating_average ?? null,
     reviewCount: tour.rating_count ?? 0,
     days: tour.number_of_days ?? null,

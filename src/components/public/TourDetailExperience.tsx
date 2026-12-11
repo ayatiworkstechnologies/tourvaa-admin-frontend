@@ -65,6 +65,7 @@ type Props = {
   tour: PublicTourDetail;
   images: string[];
   initialTravelDate: string;
+  initialDepartureMonth: string;
   initialAdults: number;
   initialChildren: number;
   onTravelDateChange?: (travelDate: string) => void;
@@ -817,6 +818,7 @@ export default function TourDetailExperience({
   tour,
   images,
   initialTravelDate,
+  initialDepartureMonth,
   initialAdults,
   initialChildren,
   onTravelDateChange,
@@ -1034,7 +1036,6 @@ export default function TourDetailExperience({
   }, [tour.calendar, tour.departures, tour.min_advance_booking_days]);
 
   const monthGroups: MonthGroup[] = useMemo(() => {
-    if (realDates.length === 0) return [];
     const groupMap = new Map<string, DepartureDateItem[]>();
     const monthNameMap = new Map<string, string>();
     realDates.forEach((rd) => {
@@ -1082,13 +1083,20 @@ export default function TourDetailExperience({
       });
     });
 
+    if (initialDepartureMonth && !groupMap.has(initialDepartureMonth)) {
+      const [year, month] = initialDepartureMonth.split("-").map(Number);
+      groupMap.set(initialDepartureMonth, []);
+      monthNameMap.set(initialDepartureMonth, new Date(year, month - 1, 1).toLocaleDateString("en-US", {
+        month: "long", year: "numeric",
+      }));
+    }
     const sortedKeys = Array.from(groupMap.keys()).sort();
     return sortedKeys.map((key) => ({
       name: monthNameMap.get(key) || key,
       key,
       dates: groupMap.get(key)!,
     }));
-  }, [realDates]);
+  }, [realDates, initialDepartureMonth]);
 
   const [currentMonthIndex, setCurrentMonthIndex] = useState(0);
   const [datePageIndex, setDatePageIndex] = useState(0);
@@ -1135,6 +1143,23 @@ export default function TourDetailExperience({
   }, [monthMenuOpen]);
 
   const [selectedDateId, setSelectedDateId] = useState<string>("");
+  const initialMonthAppliedRef = useRef(false);
+  const changeMonth = (index: number) => {
+    setCurrentMonthIndex(index);
+    if (initialDepartureMonth) {
+      setSelectedDateId("");
+      onTravelDateChange?.("");
+    }
+  };
+
+  useEffect(() => {
+    if (!initialDepartureMonth || initialMonthAppliedRef.current || monthGroups.length === 0) return;
+    const requestedIndex = monthGroups.findIndex((month) => month.key === initialDepartureMonth);
+    if (requestedIndex >= 0) {
+      setCurrentMonthIndex(requestedIndex);
+      initialMonthAppliedRef.current = true;
+    }
+  }, [initialDepartureMonth, monthGroups]);
   // The parent refreshes this tour after loading a date-sensitive quote.  Do
   // not treat that data refresh as a new navigation request: otherwise the
   // selected initial date pulls the month picker back after a traveller has
@@ -1149,16 +1174,17 @@ export default function TourDetailExperience({
       const found = monthGroups[mIdx].dates.find(
         (d) => d.isoDate === targetIso || toIsoDate(d.date) === targetIso
       );
-      if (found) {
+      if (found && (found.slotsRemaining == null || found.slotsRemaining >= initialAdults + initialChildren)) {
         setCurrentMonthIndex(mIdx);
         setSelectedDateId(found.id);
         appliedInitialTravelDateRef.current = targetIso;
         return;
       }
     }
-  }, [initialTravelDate, monthGroups]);
+  }, [initialTravelDate, initialAdults, initialChildren, monthGroups]);
 
   useEffect(() => {
+    if (initialDepartureMonth) return;
     const allDates = monthGroups.flatMap((month) => month.dates);
     if (
       allDates.length > 0 &&
@@ -1166,7 +1192,7 @@ export default function TourDetailExperience({
     ) {
       setSelectedDateId(allDates[0].id);
     }
-  }, [monthGroups, selectedDateId]);
+  }, [monthGroups, selectedDateId, initialDepartureMonth]);
 
   // Dynamic Pricing Tiers directly from Backend
   const pricingRows = useMemo(() => {
@@ -1178,7 +1204,8 @@ export default function TourDetailExperience({
     .flatMap((month) => month.dates)
     .find((date) => date.id === selectedDateId);
   const selectedDepartureIso = selectedDeparture?.isoDate || toIsoDate(selectedDeparture?.date);
-  const hasBookingDate = Boolean(selectedDepartureIso || toIsoDate(initialTravelDate));
+  const hasBookingDate = Boolean(selectedDepartureIso);
+  const requestedDateUnavailable = Boolean(initialTravelDate && !selectedDeparture && monthGroups.length > 0);
 
   // The price is date-sensitive. Notify the owning page whenever the
   // traveller changes departure so it reloads the server-authoritative
@@ -1272,6 +1299,7 @@ export default function TourDetailExperience({
 
   useEffect(() => {
     if (!tour.id || !selectedDepartureIso || adults + children < minimumTravellers) {
+      quoteRequestIdRef.current += 1;
       setPriceQuote(null);
       setIsQuoting(false);
       return;
@@ -1355,16 +1383,16 @@ export default function TourDetailExperience({
   // percentage fallback keeps older API deployments compatible.
   const supplierDiscountPercent = Number(tour.supplier_discount_percentage ?? 0);
   const tourvaaDiscountPercent = Number(tour.tourvaa_discount_percentage ?? 0);
-  // The promotion badge communicates the advertised offer components, not
-  // the compounded price calculation. For example, a 10% supplier offer
-  // plus a 15% Tourvaa offer is presented as “25% Discount”; checkout still
-  // applies the two stages sequentially and remains authoritative.
-  const advertisedOfferPercent = supplierDiscountPercent + tourvaaDiscountPercent;
-  const todaysSpecialOfferPercent = Number(
-    (advertisedOfferPercent || Number(tour.discount_percentage ?? 0)).toFixed(2),
-  );
-  const todaysSpecialOfferLabel = `Today's Special Offer (${todaysSpecialOfferPercent}% Discount)`;
-  const hasSpecialOffer = todaysSpecialOfferPercent > 0;
+  // The public badge shows only the Tourvaa offer when one exists; supplier
+  // savings remain a separate pre-markup price stage.
+  // Fixed-amount promotions depend on the booking subtotal, so show them
+  // without claiming a percentage or fabricating a per-person sale price.
+  const hasFixedDiscount = tour.has_fixed_discount === true;
+  const todaysSpecialOfferPercent = Number(tour.discount_percentage ?? 0);
+  const todaysSpecialOfferLabel = hasFixedDiscount
+    ? "Offer eligibility checked at booking"
+    : `Today's Special Offer (${todaysSpecialOfferPercent}% Discount)`;
+  const hasSpecialOffer = hasFixedDiscount || todaysSpecialOfferPercent > 0;
   // "Starting from" is the cheapest tier (after discount), not the selected one.
   const cheapestRow = pricingRows.reduce<
     (typeof pricingRows)[number] | undefined
@@ -1385,24 +1413,19 @@ export default function TourDetailExperience({
   // Current APIs include the raw storefront stage on each pricing row.  Older
   // cached responses did not, however, which made a real percentage offer
   // show only its final price.  Reconstruct the reference price from the
-  // advertised percentage in that backwards-compatible case.  When supplier
-  // and Tourvaa offers are both present, their sequential application is
-  // preserved rather than treating the displayed sum as one percentage.
-  const offerMultiplier = supplierDiscountPercent || tourvaaDiscountPercent
-    ? (1 - supplierDiscountPercent / 100) * (1 - tourvaaDiscountPercent / 100)
-    : 1 - Number(tour.discount_percentage ?? 0) / 100;
+  // advertised percentage in that backwards-compatible case.
+  const offerMultiplier = 1 - Number(tour.discount_percentage ?? 0) / 100;
   const fallbackStartingRawOriginalPrice = offerMultiplier > 0 && offerMultiplier < 1
     ? startingUnitPrice / offerMultiplier
     : startingOriginalPrice;
-  const startingRawOriginalPrice = Number(
-    cheapestRow?.storefront_original_price_per_person ??
-      (startingOriginalPrice > startingUnitPrice
-        ? startingOriginalPrice / Math.max(0.0001, 1 - supplierDiscountPercent / 100)
-        : fallbackStartingRawOriginalPrice),
+  const startingComparisonPrice = Number(
+    tourvaaDiscountPercent > 0
+      ? cheapestRow?.supplier_discounted_price_per_person ?? startingOriginalPrice
+      : cheapestRow?.storefront_original_price_per_person ?? startingOriginalPrice,
   );
   const startingDiscountSaving = Math.max(
     0,
-    startingRawOriginalPrice - startingUnitPrice,
+    startingComparisonPrice - startingUnitPrice,
   );
   const hasStartingPromotion = hasSpecialOffer && startingDiscountSaving > 0.005;
   const startingTierLabel = cheapestRow
@@ -1761,7 +1784,7 @@ export default function TourDetailExperience({
     const chosen = monthGroups
       .flatMap((month) => month.dates)
       .find((date) => date.id === selectedDateId);
-    const chosenDate = chosen?.isoDate || toIsoDate(chosen?.date) || toIsoDate(initialTravelDate);
+    const chosenDate = chosen?.isoDate || toIsoDate(chosen?.date);
     if (!chosenDate) return;
     onBook({
       travelDate: chosenDate,
@@ -1924,7 +1947,8 @@ export default function TourDetailExperience({
             {hasSpecialOffer && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ef6242] px-3.5 py-1.5 text-xs font-extrabold text-white shadow-sm sm:text-sm">
                 <Flame size={15} className="fill-white shrink-0" />
-                Offers Applied – {todaysSpecialOfferLabel}
+                {hasFixedDiscount ? "Offer available – " : "Offers Applied – "}
+                {todaysSpecialOfferLabel}
               </span>
             )}
             {tour.category_name && (
@@ -2120,7 +2144,8 @@ export default function TourDetailExperience({
                 {hasSpecialOffer && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-3 py-1 text-xs font-semibold text-slate-950 uppercase tracking-wider shadow-sm">
                     <Flame size={14} className="fill-slate-950" />
-                    Offers Applied – {todaysSpecialOfferLabel}
+                    {hasFixedDiscount ? "Offer available – " : "Offers Applied – "}
+                    {todaysSpecialOfferLabel}
                   </span>
                 )}
                 {pricingRows.length > 1 && (
@@ -2145,7 +2170,7 @@ export default function TourDetailExperience({
                 </div>
                 {hasStartingPromotion && (
                   <span className="text-base sm:text-lg text-slate-400 line-through font-semibold">
-                    {format(startingRawOriginalPrice, tourCurrency)}
+                    {format(startingComparisonPrice, tourCurrency)}
                   </span>
                 )}
                 {hasStartingPromotion ? (
@@ -3360,9 +3385,7 @@ export default function TourDetailExperience({
                 <button
                   type="button"
                   disabled={safeMonthIndex <= 0}
-                  onClick={() =>
-                    setCurrentMonthIndex((prev) => Math.max(0, prev - 1))
-                  }
+                  onClick={() => changeMonth(Math.max(0, safeMonthIndex - 1))}
                   className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/90 text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition shadow-2xs disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
                   aria-label="Previous month"
                 >
@@ -3394,7 +3417,7 @@ export default function TourDetailExperience({
                             role="option"
                             aria-selected={selected}
                             onClick={() => {
-                              setCurrentMonthIndex(index);
+                              changeMonth(index);
                               setMonthMenuOpen(false);
                             }}
                             className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs transition cursor-pointer ${selected ? "bg-blue-600 font-bold text-white shadow-xs" : "font-semibold text-slate-700 hover:bg-slate-100"}`}
@@ -3410,17 +3433,22 @@ export default function TourDetailExperience({
                 <button
                   type="button"
                   disabled={safeMonthIndex >= monthGroups.length - 1}
-                  onClick={() =>
-                    setCurrentMonthIndex((prev) =>
-                      Math.min(monthGroups.length - 1, prev + 1),
-                    )
-                  }
+                  onClick={() => changeMonth(Math.min(monthGroups.length - 1, safeMonthIndex + 1))}
                   className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/90 text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition shadow-2xs disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
                   aria-label="Next month"
                 >
                   <ChevronRight size={16} />
                 </button>
               </div>
+            )}
+
+            {requestedDateUnavailable && (
+              <p role="alert" className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+                The requested departure is unavailable or does not have enough seats for your party. Please choose another date.
+              </p>
+            )}
+            {initialDepartureMonth && !selectedDeparture && !requestedDateUnavailable && currentMonth.dates.length > 0 && (
+              <p className="mt-3 text-xs font-medium text-slate-600">Select an available departure date to continue.</p>
             )}
 
             {/* Three departure cards at a time, paged within the selected month. */}
@@ -3441,7 +3469,7 @@ export default function TourDetailExperience({
                 <div className="grid min-w-0 flex-1 grid-cols-3 gap-2">
                 {visibleDepartureDates.map((dep) => {
                   const isSelected = selectedDateId === dep.id;
-                  const isSoldOut = dep.slotsRemaining === 0;
+                  const isSoldOut = dep.slotsRemaining != null && dep.slotsRemaining < adults + children;
 
                   return (
                     <button
@@ -3524,9 +3552,11 @@ export default function TourDetailExperience({
                     Group Rate Highlights
                   </h4>
                   <span className="text-[11px] font-bold text-blue-600">
-                    {hasSpecialOffer
-                      ? todaysSpecialOfferLabel
-                      : "Auto-applied discount"}
+                    {hasFixedDiscount
+                      ? "Offer eligibility checked at booking"
+                      : hasSpecialOffer
+                        ? todaysSpecialOfferLabel
+                        : "Auto-applied discount"}
                   </span>
                 </div>
                 <div className="space-y-1">
@@ -3535,20 +3565,19 @@ export default function TourDetailExperience({
                     const rowOriginal = Number(
                       row.original_price_per_person ?? row.price_per_person,
                     );
-                    const rowRawOriginal = Number(
-                      row.storefront_original_price_per_person ??
-                        (tourvaaDiscountPercent > 0 && supplierDiscountPercent > 0
-                          ? rowOriginal / (1 - supplierDiscountPercent / 100)
-                          : rowOriginal),
+                    const rowComparison = Number(
+                      tourvaaDiscountPercent > 0
+                        ? row.supplier_discounted_price_per_person ?? rowOriginal
+                        : row.storefront_original_price_per_person ?? rowOriginal,
                     );
-                    const rowDiscounted = rowRawOriginal > row.price_per_person;
+                    const rowDiscounted = rowComparison > row.price_per_person;
                     // Keep the saving next to the crossed-out price internally
                     // consistent: it is the reduction from that same original
                     // row price, not the separate group-tier saving vs solo.
                     const saveAmount = Math.max(
                       0,
                       Math.round(
-                        (rowRawOriginal - row.price_per_person) * 100,
+                        (rowComparison - row.price_per_person) * 100,
                       ) / 100,
                     );
                     return (
@@ -3576,7 +3605,7 @@ export default function TourDetailExperience({
                           {rowDiscounted && (
                             <span className="text-[10px] font-semibold text-red-500 line-through decoration-red-500">
                               {format(
-                                rowRawOriginal,
+                                rowComparison,
                                 row.currency || tourCurrency,
                               )}
                             </span>

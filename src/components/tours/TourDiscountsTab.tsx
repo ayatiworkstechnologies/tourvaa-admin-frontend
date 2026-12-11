@@ -213,7 +213,7 @@ function AdminDiscountPricePreview({
 }
 
 const empty = (): TourDiscount => ({
-  discount_name: "", discount_code: null, discount_type: "percentage",
+  discount_name: "", discount_code: null, assigned_customer_id: null, discount_type: "percentage",
   discount_value: 10, discount_scope: "tour", start_date: null, end_date: null,
   usage_limit: null, minimum_booking_amount: 0, status: "active",
   // Admin always creates TourVaa storefront discounts; supplier creates supplier discounts.
@@ -845,7 +845,7 @@ export default function TourDiscountsTab({ tourId, role = "admin" }: { tourId: s
                 <legend className="mb-2 text-xs font-bold uppercase text-dash-subtle">How customers receive it</legend>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {(["automatic", "code"] as const).map((mode) => (
-                    <button key={mode} type="button" onClick={() => { setApplicationMode(mode); if (mode === "automatic") setEditing((p) => p ? { ...p, discount_code: null } : p); }}
+                    <button key={mode} type="button" onClick={() => { setApplicationMode(mode); if (mode === "automatic") setEditing((p) => p ? { ...p, discount_code: null, assigned_customer_id: null } : p); }}
                       className={`rounded-xl border p-3 text-left text-sm transition ${applicationMode === mode ? "border-dash-brand bg-blue-50 text-dash-brand" : "border-dash-border bg-white text-dash-body hover:bg-dash-bg"}`}>
                       <span className="block font-bold">{mode === "automatic" ? "Automatic discount" : "Promo code"}</span>
                       <span className="mt-1 block text-xs opacity-75">{mode === "automatic" ? "Applied automatically in the cart when eligible." : "Applied only after the customer enters the code."}</span>
@@ -858,6 +858,13 @@ export default function TourDiscountsTab({ tourId, role = "admin" }: { tourId: s
                   <input id="discount_code" name="discount_code" value={editing.discount_code ?? ""}
                     onChange={(e) => { setEditing((p) => p ? { ...p, discount_code: e.target.value.toUpperCase() } : p); clearError("discount_code"); }}
                     placeholder="e.g. SUMMER25" className={fieldClass(errors.discount_code)} />
+                </FormField>
+              )}
+              {applicationMode === "code" && !isSupplier && (
+                <FormField name="assigned_customer_id" label="Assigned customer ID" hint="Set an active customer ID to restrict this code to that account. Leave blank for a general code.">
+                  <input id="assigned_customer_id" type="number" min={1} value={editing.assigned_customer_id ?? ""}
+                    onChange={(event) => setEditing((previous) => previous ? { ...previous, assigned_customer_id: event.target.value ? Number(event.target.value) : null } : previous)}
+                    className={fieldClass()} placeholder="Optional" />
                 </FormField>
               )}
               {applicationMode === "code" && (

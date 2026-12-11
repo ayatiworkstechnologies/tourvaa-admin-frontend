@@ -363,7 +363,7 @@ export default function Sidebar({
               <LogoIcon size={18} strokeWidth={2.5} />
             </Link>
           ) : (
-            <Link href="/" aria-label="Go to Tourvaa homepage" className="flex min-w-0 items-center gap-3 overflow-hidden">
+            <Link href="/admin/dashboard" aria-label="Go to Tourvaa homepage" className="flex min-w-0 items-center gap-3 overflow-hidden">
               <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl shadow-lg ${colors.logo}`}>
                 <LogoIcon size={18} strokeWidth={2.5} />
               </div>

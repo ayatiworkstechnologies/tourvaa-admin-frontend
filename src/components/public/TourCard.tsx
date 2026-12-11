@@ -22,6 +22,14 @@ import PrimaryCtaButton from "@/components/public/PrimaryCtaButton";
 
 const FALLBACK = "/images/tour-card-fallback.jpg";
 
+function OfferCardBadge() {
+  return (
+    <span className="absolute bottom-3 right-2.5 z-20 rounded-xl bg-red-600 px-3 py-1.5 text-xs font-black text-white shadow-md">
+      Offer available
+    </span>
+  );
+}
+
 export type TourCardVariant = "search" | "featured" | "compact";
 
 export type TourCardProps = {
@@ -58,6 +66,7 @@ export default function TourCard({ tour, format, variant = "search", href, view 
   useEffect(() => setImgSrc(image), [image]);
   const resolvedHref = href ?? publicTourUrl({ country_name: tour.country_name, title: tour.title || "Tour", slug: tour.slug });
   const discounted = hasActiveDiscount(tour);
+  const hasFixedOffer = tour.has_fixed_discount === true;
   const customerOriginalPrice = discounted
     ? tour.storefront_original_price_per_person ?? tour.original_price_per_person
     : null;
@@ -109,7 +118,7 @@ export default function TourCard({ tour, format, variant = "search", href, view 
         <div className="relative aspect-[4/3] overflow-hidden">
           <Image src={imgSrc} alt={tour.title || "Tour"} fill sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw" onError={() => setImgSrc(FALLBACK)} className="object-cover transition duration-700 group-hover:scale-110" />
           <span className="absolute bottom-3 left-3 rounded-md bg-pub-accent px-2.5 py-1 text-[10px] font-black uppercase text-white shadow">{categoryLabel || tour.category_name || "Featured"}</span>
-          {discounted && <DiscountCardBadge percentage={tour.discount_percentage!} />}
+          {discounted ? <DiscountCardBadge percentage={tour.discount_percentage!} /> : hasFixedOffer && <OfferCardBadge />}
         </div>
         <div className="p-4">
           <h3 className="font-heading line-clamp-2 text-base font-black text-slate-900 transition-colors group-hover:text-pub-secondary">{tour.title}</h3>
@@ -139,7 +148,7 @@ export default function TourCard({ tour, format, variant = "search", href, view 
         <a href={resolvedHref} className="block">
           <div className="relative h-48 overflow-hidden">
             <Image src={imgSrc} alt={tour.title || "Tour"} fill sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw" onError={() => setImgSrc(FALLBACK)} className="object-cover transition duration-700 group-hover:scale-105" />
-            {discounted && <DiscountCardBadge percentage={tour.discount_percentage!} />}
+            {discounted ? <DiscountCardBadge percentage={tour.discount_percentage!} /> : hasFixedOffer && <OfferCardBadge />}
           </div>
           <div className="p-5">
             <p className="text-[10px] font-bold text-blue-600">{tour.city_name || tour.country_name}</p>
@@ -216,7 +225,7 @@ export default function TourCard({ tour, format, variant = "search", href, view 
         />
         {/* Country and catalogue listings use this search variant. Keep its
             active-discount badge consistent with featured and compact cards. */}
-        {discounted && <DiscountCardBadge percentage={tour.discount_percentage!} />}
+        {discounted ? <DiscountCardBadge percentage={tour.discount_percentage!} /> : hasFixedOffer && <OfferCardBadge />}
       </div>
 
       {/* ── Card Body ── */}

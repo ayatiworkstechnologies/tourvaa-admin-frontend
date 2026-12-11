@@ -41,6 +41,7 @@ import { CmsCountryPage, fetchCountryPages, fetchPublicCategories, fetchPublicCo
 import { useCurrency } from "@/hooks/useCurrency";
 import { useContentBlock } from "@/hooks/useContentBlock";
 import { mediaUrl } from "@/lib/utils/mediaUrl";
+import { departureMonthFromParams, validTravelDate, validTravellerCount } from "@/lib/utils/tourSearchParams";
 import { publicTourUrl, slugifyTourSegment } from "@/lib/utils/tourUrl";
 import WishlistButton from "@/components/public/WishlistButton";
 import { DiscountCardBadge, hasActiveDiscount } from "@/components/public/DiscountPrice";
@@ -64,11 +65,13 @@ type TourItem = {
   maxAge?: number;
   ageRange?: string;
   cities: string;
-  departures: { date: string; price: string; slots?: number }[];
+  departures: { date: string; isoDate: string; price: string; slots?: number }[];
+  hasMoreDepartures?: boolean;
   originalPrice?: string;
   price: string;
   rawPrice: number | null;
   discountPercentage?: number | null;
+  hasFixedDiscount?: boolean;
   originalPriceRaw?: number | null;
   discountedPriceRaw?: number | null;
   currency?: string;
@@ -176,7 +179,10 @@ export default function CountryTourListing({ countrySlug }: { countrySlug?: stri
   const queryCountry = searchParams.get("country") || "";
   const querySearch = searchParams.get("search") || "";
   const queryCategory = searchParams.get("category") || "";
-  const queryDepartureMonth = searchParams.get("departure_month") || searchParams.get("travel_date") || "";
+  const queryDepartureMonth = departureMonthFromParams(searchParams);
+  const requestedAdults = validTravellerCount(searchParams.get("adults"), 1);
+  const requestedChildren = validTravellerCount(searchParams.get("children"), 0);
+  const requestedPartySize = requestedAdults !== null ? requestedAdults + (requestedChildren ?? 0) : null;
   const queryBudget = searchParams.get("budget") || "";
   const queryDuration = parseDurationFromParams(searchParams);
   const querySubcategory = searchParams.get("subcategory") || "";
@@ -257,7 +263,7 @@ export default function CountryTourListing({ countrySlug }: { countrySlug?: stri
   useEffect(() => {
     setSelectedBudget(searchParams.get("budget") || "");
     setSelectedDuration(parseDurationFromParams(searchParams));
-    setSelectedDepartureMonth(searchParams.get("departure_month") || searchParams.get("travel_date") || "");
+    setSelectedDepartureMonth(departureMonthFromParams(searchParams));
     setSelectedSubcategory(searchParams.get("subcategory") || "");
     setAvailableOnly(searchParams.get("available_only") === "true");
     const sortParam = searchParams.get("sort");
@@ -470,6 +476,7 @@ export default function CountryTourListing({ countrySlug }: { countrySlug?: stri
       if (maxP) params.max_price = Number(maxP);
     }
     if (selectedDepartureMonth) params.departure_month = selectedDepartureMonth;
+    if (requestedPartySize !== null && requestedPartySize <= 99) params.party_size = requestedPartySize;
     if (availableOnly) params.available_only = true;
     if (selectedDestination) params.destination = selectedDestination;
     if (selectedRating) params.min_rating = selectedRating;
@@ -489,10 +496,14 @@ export default function CountryTourListing({ countrySlug }: { countrySlug?: stri
               ? `${t.city_name}, ${t.country_name}`
               : (t.country_name || null);
           const realDepartures = t.departures
-            ?.filter((d) => d.status === "available")
-            .slice(0, 3)
+            ?.filter((d) =>
+              d.status === "available" && d.slots > 0 &&
+              (!selectedDepartureMonth || d.date.slice(0, 7) === selectedDepartureMonth) &&
+              (requestedPartySize === null || d.slots >= requestedPartySize)
+            )
             .map((d) => ({
               date: formatDepartureDate(d.date),
+              isoDate: d.date.slice(0, 10),
               slots: d.slots,
               price: t.discounted_price_per_person != null
                 ? format(t.discounted_price_per_person, t.currency)
@@ -523,6 +534,7 @@ export default function CountryTourListing({ countrySlug }: { countrySlug?: stri
             ageRange: t.suitable_age_range || undefined,
             cities: t.city_name || t.country_name || "Location to be confirmed",
             departures: realDepartures || [],
+            hasMoreDepartures: Boolean(selectedDepartureMonth && realDepartures && realDepartures.length > 3),
             originalPrice: (t.storefront_original_price_per_person ?? t.original_price_per_person) != null
               ? format(t.storefront_original_price_per_person ?? t.original_price_per_person, t.currency)
               : undefined,
@@ -533,6 +545,7 @@ export default function CountryTourListing({ countrySlug }: { countrySlug?: stri
                 : "Price on request",
             rawPrice: t.discounted_price_per_person ?? t.price_start_per_person ?? null,
             discountPercentage: t.discount_percentage,
+            hasFixedDiscount: t.has_fixed_discount === true,
             originalPriceRaw: t.storefront_original_price_per_person ?? t.original_price_per_person,
             discountedPriceRaw: t.discounted_price_per_person,
             currency: t.currency || "USD",
@@ -555,7 +568,7 @@ export default function CountryTourListing({ countrySlug }: { countrySlug?: stri
     return () => {
       active = false;
     };
-  }, [countryName, countrySlug, queryCountry, querySearch, queryCategory, selectedSubcategory, selectedDuration, selectedBudget, selectedDestination, selectedRating, budgetOptions, selectedDepartureMonth, availableOnly, sortOrder, page, format, isIndia, retryKey, searchParams]);
+  }, [countryName, countrySlug, queryCountry, querySearch, queryCategory, selectedSubcategory, selectedDuration, selectedBudget, selectedDestination, selectedRating, budgetOptions, selectedDepartureMonth, requestedPartySize, availableOnly, sortOrder, page, format, isIndia, retryKey, searchParams]);
 
   // Destination and hero headings
   const destinationTitle = useMemo(() => {
@@ -1493,9 +1506,23 @@ export default function CountryTourListing({ countrySlug }: { countrySlug?: stri
             }`}
           >
             {filteredTours.map((tour, idx) => {
-              const tourLink = tour.slug
+              const tourPath = tour.slug
                 ? publicTourUrl({ country_name: tour.country_name || tour.location, title: tour.title, slug: tour.slug })
                 : `/tours/${tour.id}`;
+              const detailParams = new URLSearchParams();
+              if (queryDepartureMonth) detailParams.set("departure_month", queryDepartureMonth);
+              if (requestedAdults !== null) detailParams.set("adults", String(requestedAdults));
+              if (requestedChildren !== null) detailParams.set("children", String(requestedChildren));
+              const requestedDate = validTravelDate(searchParams.get("travel_date"));
+              if (requestedDate && (!queryDepartureMonth || requestedDate.startsWith(queryDepartureMonth))) {
+                detailParams.set("travel_date", requestedDate);
+              }
+              const tourLink = detailParams.size ? `${tourPath}?${detailParams}` : tourPath;
+              const departureLink = (date: string) => {
+                const params = new URLSearchParams(detailParams);
+                params.set("travel_date", date);
+                return `${tourPath}?${params}`;
+              };
               const wishlistId = typeof tour.id === "number" ? tour.id : Number(tour.id) || 1;
 
               return (
@@ -1511,16 +1538,23 @@ export default function CountryTourListing({ countrySlug }: { countrySlug?: stri
                       viewMode === "list" ? "h-56 sm:h-auto sm:w-80 shrink-0" : "h-52"
                     }`}
                   >
-                    <MarketingImage fill sizes="(max-width: 640px) 100vw, 360px"
-                      src={tour.image}
-                      alt={tour.title}
-                      className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                    />
+                    <Link href={tourLink} className="relative block h-full w-full" aria-label={`View ${tour.title}`}>
+                      <MarketingImage fill sizes="(max-width: 640px) 100vw, 360px"
+                        src={tour.image}
+                        alt={tour.title}
+                        className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                      />
+                    </Link>
                     {hasActiveDiscount({
                       discount_percentage: tour.discountPercentage,
                       original_price_per_person: tour.originalPriceRaw,
                       discounted_price_per_person: tour.discountedPriceRaw,
                     }) && <DiscountCardBadge percentage={tour.discountPercentage!} />}
+                    {tour.hasFixedDiscount && (
+                      <span className="absolute bottom-3 right-2.5 z-20 rounded-xl bg-red-600 px-3 py-1.5 text-xs font-black text-white shadow-md">
+                        Offer available
+                      </span>
+                    )}
                     {/* Wishlist button (top-right) */}
                     <WishlistButton
                       variant="badge"
@@ -1593,26 +1627,33 @@ export default function CountryTourListing({ countrySlug }: { countrySlug?: stri
                       <div className="mt-3.5 grid grid-cols-4 gap-1.5">
                         {tour.departures.length > 0 ? (
                           <>
-                            {tour.departures.slice(0, 3).map((dep, dIdx) => (
-                              <div
-                                key={`${dep.date}-${dIdx}`}
-                                className="rounded-lg border border-slate-200/90 bg-white py-1 px-1 text-center shadow-2xs"
+                            {tour.departures.slice(0, 3).map((dep) => (
+                              <Link
+                                href={departureLink(dep.isoDate)}
+                                aria-label={`View ${tour.title} departing ${dep.date}`}
+                                title={`${dep.slots ?? 0} seats available`}
+                                key={dep.isoDate}
+                                className="rounded-lg border border-slate-200/90 bg-white py-1 px-1 text-center shadow-2xs hover:border-blue-300 hover:bg-blue-50/40"
                               >
                                 <p className="text-[9px] font-medium text-slate-500 truncate">{dep.date}</p>
                                 <p className="text-[11px] font-bold text-slate-900 leading-tight truncate">{dep.price}</p>
-                              </div>
+                              </Link>
                             ))}
-                            <Link
-                              href={tourLink}
-                              className="rounded-lg border border-slate-200/90 bg-slate-50/70 hover:bg-slate-100 py-1 px-1 text-center shadow-2xs flex items-center justify-center text-[11px] font-bold text-slate-800 transition"
-                            >
-                              +More
-                            </Link>
+                            {(!selectedDepartureMonth || tour.hasMoreDepartures) && (
+                              <Link
+                                href={`${tourLink}#booking-widget`}
+                                className="rounded-lg border border-slate-200/90 bg-slate-50/70 hover:bg-slate-100 py-1 px-1 text-center shadow-2xs flex items-center justify-center text-[11px] font-bold text-slate-800 transition"
+                              >
+                                + More
+                              </Link>
+                            )}
                           </>
                         ) : (
-                          <Link href={tourLink} className="col-span-4 rounded-lg border border-dashed border-slate-200 bg-slate-50/70 px-3 py-2 text-center text-xs font-semibold text-slate-600 transition hover:bg-slate-100">
-                            View available dates and live pricing
-                          </Link>
+                          <div className="col-span-4 rounded-lg border border-dashed border-slate-200 bg-slate-50/70 px-3 py-2 text-center text-xs font-semibold text-slate-600">
+                            {selectedDepartureMonth ? "No bookable departures in this month" : (
+                              <Link href={tourLink} className="hover:text-blue-700">View available dates and live pricing</Link>
+                            )}
+                          </div>
                         )}
                       </div>
                     </div>

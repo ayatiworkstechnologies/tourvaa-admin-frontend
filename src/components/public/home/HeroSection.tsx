@@ -164,7 +164,7 @@ export default function HeroSection({
     }
 
     if (!initialCountries?.length) {
-      fetchPublicCountries()
+      fetchPublicCountries(true)
         .then((data) => {
           if (active && data?.length) setSearchCountries(data);
         })

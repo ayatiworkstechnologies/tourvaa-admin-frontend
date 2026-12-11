@@ -34,9 +34,10 @@ import { useGeoCities, useGeoCountries, useGeoStates } from "@/hooks/useGeo";
 import { useCurrency } from "@/hooks/useCurrency";
 
 type ActiveDiscount = {
-  discount_percentage: number;
-  original_price_per_person: number;
-  discounted_price_per_person: number;
+  discount_percentage: number | null;
+  original_price_per_person: number | null;
+  discounted_price_per_person: number | null;
+  has_fixed_discount?: boolean;
   supplier_discount_percentage?: number | null;
   tourvaa_discount_percentage?: number | null;
 };
@@ -1494,21 +1495,16 @@ export default function TourFormPage({
               // discount; an active discount adds the struck-through original
               // and the "% OFF" badge.
               const original = Number((isSupplier ? onePaxSlab.adult_price : onePaxSlab.storefront_adult_price ?? onePaxSlab.adult_price) ?? 0);
-              // Discounts have two stages. The supplier offer reduces the
-              // supplier price before markup (percentage-wise this is the
-              // same factor on the storefront). TourVaa's offer then reduces
-              // the resulting storefront price. Do not apply only the
-              // TourVaa percentage to the raw storefront price: 100 -10%,
-              // +50%, -20% must show 108, not 120.
+              // Supplier discount reduces the supplier-derived storefront
+              // price first; the TourVaa promotion applies to that result.
               const supplierDiscountPercent = activeDiscount?.supplier_discount_percentage
                 ?? (activeDiscount?.tourvaa_discount_percentage ? 0 : activeDiscount?.discount_percentage ?? 0);
               const tourvaaDiscountPercent = isSupplier ? 0 : (activeDiscount?.tourvaa_discount_percentage ?? 0);
+              const discountPercent = isSupplier ? supplierDiscountPercent : tourvaaDiscountPercent || supplierDiscountPercent;
               const afterSupplierDiscount = original * (1 - supplierDiscountPercent / 100);
-              const discounted = afterSupplierDiscount * (1 - tourvaaDiscountPercent / 100);
+              const discounted = isSupplier ? afterSupplierDiscount : afterSupplierDiscount * (1 - tourvaaDiscountPercent / 100);
               const comparisonPrice = tourvaaDiscountPercent > 0 ? afterSupplierDiscount : original;
-              const discountPercent = isSupplier
-                ? supplierDiscountPercent
-                : (tourvaaDiscountPercent || supplierDiscountPercent);
+              const hasFixedDiscount = activeDiscount?.has_fixed_discount === true;
               const money = (n: number) => {
                 const amount = isSupplier ? convert(n, onePaxSlab.currency) : n;
                 const currency = isSupplier ? outputCode(onePaxSlab.currency) : onePaxSlab.currency;
@@ -1520,21 +1516,31 @@ export default function TourFormPage({
                     {isSupplier ? "Your price (1 pax)" : "Storefront price (1 pax)"}
                   </span>
                   <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dash-border bg-[#F7F9FC] px-4 py-3">
-                    {discountPercent > 0 && (
-                      <span className="text-sm font-medium text-dash-subtle line-through decoration-red-400 decoration-2">{money(comparisonPrice)}</span>
-                    )}
-                    <span className="text-lg font-black text-dash-text">{money(discounted)}</span>
-                    {discountPercent > 0 && (
-                      <span className="rounded-full bg-red-100 px-2.5 py-1 text-[11px] font-black uppercase tracking-wide text-red-700">
-                        {discountPercent}% OFF
+                    {hasFixedDiscount ? (
+                      <span className="text-sm font-semibold text-dash-text">
+                        Fixed offer; final savings depend on the booking total.
                       </span>
+                    ) : (
+                      <>
+                        {discountPercent > 0 && (
+                          <span className="text-sm font-medium text-dash-subtle line-through decoration-red-400 decoration-2">{money(comparisonPrice)}</span>
+                        )}
+                        <span className="text-lg font-black text-dash-text">{money(discounted)}</span>
+                        {discountPercent > 0 && (
+                          <span className="rounded-full bg-red-100 px-2.5 py-1 text-[11px] font-black uppercase tracking-wide text-red-700">
+                            {discountPercent}% OFF
+                          </span>
+                        )}
+                      </>
                     )}
                   </div>
                   <p className="mt-1 text-[11px] text-dash-subtle">
-                    {isSupplier
+                    {hasFixedDiscount
+                      ? "The fixed-value offer is calculated against the eligible booking subtotal."
+                      : isSupplier
                       ? (discountPercent > 0 ? "Your 1-pax adult price from the Pricing step, with your active supplier discount applied." : "Your 1-pax adult price from the Pricing step.")
                       : (discountPercent > 0
-                        ? "Supplier discount is applied first, then TourVaa markup and any TourVaa storefront discount -- what customers see on the storefront right now."
+                        ? "Supplier discount applies before markup, then the TourVaa offer applies to the storefront price -- what customers see right now."
                         : "Supplier price + Tourvaa markup -- what customers see on the storefront right now.")}
                   </p>
                 </div>

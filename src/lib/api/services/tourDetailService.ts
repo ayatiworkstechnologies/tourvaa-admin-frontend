@@ -462,6 +462,7 @@ export type TourDiscount = {
   tour_id?: number;
   discount_name: string;
   discount_code?: string | null;
+  assigned_customer_id?: number | null;
   discount_type: "percentage" | "fixed";
   discount_value: number;
   discount_scope: string;

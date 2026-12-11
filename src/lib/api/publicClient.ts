@@ -63,6 +63,8 @@ export type PublicTour = {
   price_start_per_person: number | null;
   currency: string;
   discount_percentage?: number | null;
+  /** Active fixed-amount offer; exact savings depend on the booking subtotal. */
+  has_fixed_discount?: boolean;
   supplier_discount_percentage?: number | null;
   tourvaa_discount_percentage?: number | null;
   supplier_discount_name?: string | null;
@@ -216,6 +218,7 @@ export type PublicTourDetail = PublicTour & {
   availability_end_date?: string | null;
   similar_tours: PublicTour[];
   cancellation_policy: { days_before_min: number; days_before_max: number | null; refund_percentage: number; description: string }[];
+  cancellation_policy_source?: "tour" | "global" | "none";
   reviews: PublicReview[];
 };
 
@@ -312,8 +315,10 @@ export async function fetchPublicSubcategories(category?: string) {
   return res.data.items as PublicSubcategory[];
 }
 
-export async function fetchPublicCountries() {
-  const res = await publicApi.get("/countries");
+export async function fetchPublicCountries(includeInactive = false) {
+  const res = await publicApi.get("/countries", {
+    params: includeInactive ? { include_inactive: true } : undefined,
+  });
   return res.data.items as PublicCountry[];
 }
 

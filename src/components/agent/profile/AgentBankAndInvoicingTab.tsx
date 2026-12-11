@@ -22,6 +22,7 @@ type InvoicingForm = {
   bank_branch: string;
   swift_code: string;
   iban: string;
+  bsb_code: string;
   bank_country_id: string;
   billing_address: string;
   billing_city: string;
@@ -41,6 +42,7 @@ const emptyForm: InvoicingForm = {
   bank_branch: "",
   swift_code: "",
   iban: "",
+  bsb_code: "",
   bank_country_id: "",
   billing_address: "",
   billing_city: "",
@@ -112,6 +114,7 @@ export default function AgentBankAndInvoicingTab({ onSaved }: { onSaved?: () => 
           bank_branch: invoice.bank_branch || "",
           swift_code: invoice.swift_code || "",
           iban: invoice.iban || "",
+          bsb_code: invoice.bsb_code || "",
           bank_country_id: String(invoice.bank_country_id || ""),
           billing_address: invoice.billing_address || "",
           billing_city: invoice.billing_city || "",
@@ -192,6 +195,7 @@ export default function AgentBankAndInvoicingTab({ onSaved }: { onSaved?: () => 
         bank_branch: form.bank_branch,
         swift_code: form.swift_code,
         iban: form.iban,
+        bsb_code: form.bsb_code,
         bank_country_id: form.bank_country_id ? Number(form.bank_country_id) : null,
       });
     }
@@ -205,6 +209,7 @@ export default function AgentBankAndInvoicingTab({ onSaved }: { onSaved?: () => 
           ...previous,
           account_number: saved.account_number || previous.account_number,
           iban: saved.iban || previous.iban,
+          bsb_code: saved.bsb_code || previous.bsb_code,
           swift_code: saved.swift_code || previous.swift_code,
           phone: saved.phone || phone,
         }));
@@ -344,7 +349,7 @@ export default function AgentBankAndInvoicingTab({ onSaved }: { onSaved?: () => 
 
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <label className="block">
-            <Label>Preferred Payment Method (Bank Transfer / PayPal) *</Label>
+            <Label>Preferred Payment Method (Wire Transfer / Bank Transfer) *</Label>
             <select
               required
               disabled={bankLocked}
@@ -354,11 +359,10 @@ export default function AgentBankAndInvoicingTab({ onSaved }: { onSaved?: () => 
             >
               <option value="">Select method</option>
               <option value="bank_transfer">Bank Transfer (Wire / ACH)</option>
-              <option value="paypal">PayPal</option>
             </select>
           </label>
           <label className="block">
-            <Label>Account Holder Name *</Label>
+            <Label>Legal Business / Account Name *</Label>
             <input
               required
               disabled={bankLocked}
@@ -417,6 +421,14 @@ export default function AgentBankAndInvoicingTab({ onSaved }: { onSaved?: () => 
               placeholder="8 or 11 character SWIFT code"
               className={fieldClass}
             />
+          </label>
+          <label className="block">
+            <Label>IBAN (where applicable)</Label>
+            <input disabled={bankLocked} value={form.iban} onChange={(e) => set("iban", e.target.value)} placeholder="International Bank Account Number" className={fieldClass} />
+          </label>
+          <label className="block">
+            <Label>BSB Code (Australia, where applicable)</Label>
+            <input disabled={bankLocked} value={form.bsb_code} onChange={(e) => set("bsb_code", e.target.value)} placeholder="e.g. 000-000" className={fieldClass} />
           </label>
         </div>
       </div>

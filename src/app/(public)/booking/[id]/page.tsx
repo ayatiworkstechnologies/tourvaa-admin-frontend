@@ -48,10 +48,12 @@ import api from "@/lib/api/client";
 import { StripeBadge, PayPalLogo, VisaBadge, MastercardBadge, AmexBadge } from "@/components/common/PaymentLogos";
 import DatePicker from "@/components/ui/DatePicker";
 import CountryPhoneInput from "@/components/ui/CountryPhoneInput";
+import CancellationPolicyModal from "@/components/public/CancellationPolicyModal";
 import { fetchPublicTourDetail, PublicTourDetail } from "@/lib/api/publicClient";
 import publicApi from "@/lib/api/publicClient";
 import { mediaUrl } from "@/lib/utils/mediaUrl";
 import { publicTourUrl } from "@/lib/utils/tourUrl";
+import { validTravelDate } from "@/lib/utils/tourSearchParams";
 import Loader from "@/components/ui/Loader";
 import { getApiErrorMessage } from "@/lib/utils/errorHandler";
 import { combinePhone } from "@/lib/utils/validators";
@@ -86,6 +88,11 @@ type PriceEstimate = {
   optional_activity_amount: string;
   accommodation_amount: string;
   discount_amount: string;
+  supplier_offer_discount_amount?: string;
+  automatic_discount_amount?: string;
+  manual_promo_discount_amount?: string;
+  automatic_discount_funded_by?: string | null;
+  manual_promo_discount_funded_by?: string | null;
   tax_amount: string;
   surcharge_amount: string;
   final_amount: string;
@@ -122,8 +129,9 @@ function normalizeDateStringToIso(val?: string | null): string {
   if (!val) return "";
   const cleaned = decodeURIComponent(val).replace(/\+/g, " ").trim();
   if (!cleaned) return "";
+  if (/^\d{4}-\d{2}$/.test(cleaned)) return "";
   if (/^\d{4}-\d{2}-\d{2}$/.test(cleaned)) {
-    return cleaned;
+    return validTravelDate(cleaned);
   }
   const dmyMatch = cleaned.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
   if (dmyMatch) {
@@ -397,6 +405,12 @@ export default function DynamicTourBookingPage() {
   const [tour, setTour] = useState<PublicTourDetail | null>(null);
   const [tourLoading, setTourLoading] = useState(true);
   const [tourError, setTourError] = useState(false);
+  const [policyOpen, setPolicyOpen] = useState(false);
+  const [policyTour, setPolicyTour] = useState<PublicTourDetail | null>(null);
+  const [policyLoading, setPolicyLoading] = useState(false);
+  const [policyError, setPolicyError] = useState<string | null>(null);
+  const policyTriggerRef = useRef<HTMLButtonElement>(null);
+  const policyRequestRef = useRef(0);
 
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [stepError, setStepError] = useState<string | null>(null);
@@ -404,7 +418,7 @@ export default function DynamicTourBookingPage() {
   const initialAdults = Math.max(1, Number(searchParams.get("adults") || 1));
   const initialChildren = Math.max(0, Number(searchParams.get("children") || 0));
   const rawParamDate = searchParams.get("travel_date") || "";
-  const initialTravelDate = normalizeDateStringToIso(rawParamDate) || rawParamDate;
+  const initialTravelDate = normalizeDateStringToIso(rawParamDate);
   const preselectedAddOns = (searchParams.get("add_ons") || "").split(",").map((value) => {
     const [kind, rawId] = value.split(":");
     return { kind, id: Number(rawId) };
@@ -432,6 +446,7 @@ export default function DynamicTourBookingPage() {
   const [passengerErrors, setPassengerErrors] = useState<Record<number, Partial<Record<keyof PassengerData, string>>>>({});
   const [promoCode, setPromoCode] = useState("");
   const [promoApplied, setPromoApplied] = useState(false);
+  const [promoValidated, setPromoValidated] = useState(false);
   const [promoError, setPromoError] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
@@ -522,6 +537,22 @@ export default function DynamicTourBookingPage() {
       active = false;
     };
   }, [tourId]);
+
+  const loadCancellationPolicy = () => {
+    const requestId = ++policyRequestRef.current;
+    setPolicyLoading(true);
+    setPolicyError(null);
+    fetchPublicTourDetail(tourId)
+      .then((detail) => { if (requestId === policyRequestRef.current) setPolicyTour(detail); })
+      .catch(() => { if (requestId === policyRequestRef.current) setPolicyError("This tour's cancellation policy could not be loaded. Please try again."); })
+      .finally(() => { if (requestId === policyRequestRef.current) setPolicyLoading(false); });
+  };
+
+  const closeCancellationPolicy = () => {
+    policyRequestRef.current += 1;
+    setPolicyOpen(false);
+    requestAnimationFrame(() => policyTriggerRef.current?.focus());
+  };
 
   const availableCalendar = useMemo(() => {
     const earliest = new Date();
@@ -821,12 +852,17 @@ export default function DynamicTourBookingPage() {
   );
   const adultUnitPrice = pricingSlab?.price_per_person ?? tour?.price_start_per_person ?? 0;
   const tourCurrency = pricingSlab?.currency || tour?.currency || "USD";
+  const quotedPromoCode = !isAgent && promoApplied ? promoCode.trim() : "";
 
   // Live, server-authoritative price estimate -- replaces all client-guessed math
   useEffect(() => {
     if (!tour || !canBook) return;
     let active = true;
     setPriceLoading(true);
+    if (promoApplied) {
+      setPromoValidated(false);
+      setPriceEstimate(null);
+    }
     const timer = setTimeout(() => {
       api
         .post("/bookings/calculate-price", {
@@ -842,19 +878,31 @@ export default function DynamicTourBookingPage() {
           extensions: extensionsPayload,
           optional_activities: optionalActivitiesPayload,
           ...(accommodationBookingEnabled ? { accommodations: accommodationsPayload } : {}),
-          promo_code: !isAgent && promoApplied ? promoCode.trim() : undefined,
+          promo_code: quotedPromoCode || undefined,
         })
         .then((res) => {
           if (!active) return;
-          setPriceEstimate(res.data?.data ?? null);
-          if (promoApplied) setPromoError(null);
+          const estimate = res.data?.data ?? null;
+          setPriceEstimate(estimate);
+          if (promoApplied) {
+            if (Number(estimate?.manual_promo_discount_amount ?? 0) > 0) {
+              setPromoError(null);
+              setPromoValidated(true);
+            } else {
+              setPromoError("Promo code could not be applied to this booking.");
+              setPromoApplied(false);
+              setPromoValidated(false);
+            }
+          }
         })
         .catch((err) => {
           if (!active) return;
-          setPriceEstimate(null);
           if (promoApplied) {
             setPromoError(getApiErrorMessage(err));
             setPromoApplied(false);
+            setPromoValidated(false);
+          } else {
+            setPriceEstimate(null);
           }
         })
         .finally(() => {
@@ -865,7 +913,7 @@ export default function DynamicTourBookingPage() {
       active = false;
       clearTimeout(timer);
     };
-  }, [tour, canBook, selectedCalendar, adultCount, childCount, extensionsPayload, optionalActivitiesPayload, accommodationsPayload, accommodationBookingEnabled, promoApplied, promoCode, user, isAgent, agentCustomerId]);
+  }, [tour, canBook, selectedCalendar, adultCount, childCount, extensionsPayload, optionalActivitiesPayload, accommodationsPayload, accommodationBookingEnabled, promoApplied, quotedPromoCode, user, isAgent, agentCustomerId]);
 
   const handlePassengerChange = (index: number, field: keyof PassengerData, value: string) => {
     setPassengers((prev) => {
@@ -922,17 +970,32 @@ export default function DynamicTourBookingPage() {
 
   const handleApplyPromo = (codeToApply?: string | unknown) => {
     const code = (typeof codeToApply === "string" ? codeToApply : promoCode).trim().toUpperCase();
-    if (!code) return;
+    if (!code || priceLoading || promoApplied || promoValidated) return;
     setPromoError(null);
     setPromoCode(code);
+    setPromoValidated(false);
     setPromoApplied(true);
+  };
+
+  const handlePromoCodeChange = (value: string) => {
+    if (promoApplied || promoValidated) setPriceEstimate(null);
+    setPromoCode(value.toUpperCase());
+    setPromoApplied(false);
+    setPromoValidated(false);
+    setPromoError(null);
+  };
+
+  const handleSelectPromoCode = (code: string) => {
+    handlePromoCodeChange(code);
   };
 
   // Drops the code; the price estimate effect re-runs without it, so the
   // price falls back to any automatic discount.
   const handleRemovePromo = () => {
+    setPriceEstimate(null);
     setPromoCode("");
     setPromoApplied(false);
+    setPromoValidated(false);
     setPromoError(null);
   };
 
@@ -1003,6 +1066,10 @@ export default function DynamicTourBookingPage() {
 
   const handleContinueStep1 = async () => {
     setStepError(null);
+    if (promoApplied && !promoValidated) {
+      setStepError("Please wait while we validate the promo code.");
+      return;
+    }
     if (!selectedCalendar) {
       setStepError(
         availableCalendar.length === 0
@@ -1127,6 +1194,10 @@ export default function DynamicTourBookingPage() {
     }));
 
   const handleContinueStep2 = async () => {
+    if (promoApplied && !promoValidated) {
+      setStepError("Please wait while we validate the promo code.");
+      return;
+    }
     const err = validatePassengers();
     if (err) {
       setStepError(err);
@@ -1138,7 +1209,7 @@ export default function DynamicTourBookingPage() {
       try {
         await api.patch(`/checkout/session/${sessionKey}`, {
           step: "payment",
-          data: { travellers: buildTravellersPayload(), promo_code: !isAgent && promoApplied ? promoCode.trim() : null },
+          data: { travellers: buildTravellersPayload(), promo_code: !isAgent && promoValidated ? promoCode.trim() : null },
         });
       } catch (submitErr) {
         setStepError(getApiErrorMessage(submitErr));
@@ -1244,6 +1315,10 @@ export default function DynamicTourBookingPage() {
   const handleConfirmAndPay = async () => {
     setPaymentError(null);
     if (!acceptTerms || paymentSubmitting) return;
+    if (promoApplied && !promoValidated) {
+      setPaymentError("Please wait while we validate the promo code.");
+      return;
+    }
     // Agent Reserve Now is an invoice/pay-later flow; only the Pay in Full
     // Today action uses Stripe or PayPal.
     const onlinePayment = !isAgent || agentPaymentMethod === "card";
@@ -1284,7 +1359,7 @@ export default function DynamicTourBookingPage() {
           optional_activities: optionalActivitiesPayload,
           ...(accommodationBookingEnabled ? { accommodations: accommodationsPayload } : {}),
           extensions: extensionsPayload,
-          promo_code: !isAgent && promoApplied ? promoCode.trim() : undefined,
+          promo_code: !isAgent && promoValidated ? promoCode.trim() : undefined,
           ...(isAgent ? {
             agent_markup: 0,
             agent_reference: agentReference.trim() || undefined,
@@ -1322,7 +1397,7 @@ export default function DynamicTourBookingPage() {
     setPaymentSubmitting(true);
     try {
       const res = await api.post(`/checkout/session/${sessionKey}/confirm`, {
-        promo_code: !isAgent && promoApplied ? promoCode.trim() : undefined,
+        promo_code: !isAgent && promoValidated ? promoCode.trim() : null,
         affiliate_ref_code: getActiveReferralCode() || undefined,
         agreed_terms: acceptTerms,
         agreed_cancellation_policy: acceptTerms,
@@ -2064,48 +2139,6 @@ export default function DynamicTourBookingPage() {
                     </div>
                   </div>
 
-                  {/* Promo vouchers are customer-only: agents receive their
-                      approved commercial rate instead. */}
-                  {!isAgent && <div className="pt-6">
-                    <div className="rounded-2xl border border-slate-200/80 bg-slate-50/50 p-4 sm:p-5">
-                      <label className="block text-xs font-bold text-slate-800 mb-2 flex items-center gap-2">
-                        <Tag size={15} className="text-pub-primary" />
-                        <span>Have a Promo or Gift Voucher?</span>
-                      </label>
-                      <div className="flex max-w-md items-center gap-2">
-                        <input
-                          type="text"
-                          value={promoCode}
-                          onChange={(e) => {
-                            setPromoCode(e.target.value);
-                            setPromoApplied(false);
-                          }}
-                          placeholder="Enter promo code"
-                          className="flex-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 outline-none transition focus:border-pub-primary focus:ring-2 focus:ring-pub-primary/10"
-                        />
-                        <button
-                          type="button"
-                          onClick={handleApplyPromo}
-                          className="rounded-xl bg-pub-primary px-5 py-2.5 text-xs font-bold text-white transition hover:bg-pub-primary-dark active:scale-95 shrink-0 shadow-2xs"
-                        >
-                          Apply Code
-                        </button>
-                      </div>
-                      {promoApplied && !priceLoading && priceEstimate && Number(priceEstimate.discount_amount) > 0 && (
-                        <div className="mt-2.5 flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/80 rounded-lg px-3 py-1.5 max-w-md">
-                          <BadgeCheck size={15} className="text-emerald-600 shrink-0" />
-                          <span>Promo code applied! You saved {format(Number(priceEstimate.discount_amount), priceEstimate.currency)}.</span>
-                        </div>
-                      )}
-                      {promoError && (
-                        <div className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-rose-600">
-                          <CircleAlert size={14} className="shrink-0" />
-                          <span>{promoError}</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>}
-
                   {/* Passengers Inputs */}
                   {passengers.map((passenger, idx) => {
                     const isLead = idx === 0;
@@ -2669,9 +2702,10 @@ export default function DynamicTourBookingPage() {
                           Terms &amp; Conditions
                         </Link>{" "}
                         and{" "}
-                        <a href="/terms#cancellation-terms" target="_blank" rel="noopener noreferrer" className="text-blue-600 underline font-semibold hover:text-blue-700">
-                          tour cancellation policies
-                        </a>
+                        <button ref={policyTriggerRef} type="button" className="text-blue-600 underline font-semibold hover:text-blue-700"
+                          onClick={(event) => { event.preventDefault(); event.stopPropagation(); setPolicyTour(null); setPolicyOpen(true); loadCancellationPolicy(); }}>
+                          Cancellation Policy
+                        </button>
                       </span>
                     </label>
 
@@ -2819,20 +2853,25 @@ export default function DynamicTourBookingPage() {
                   </label>
                   <div className="flex gap-2">
                     <input id="cart-promo-code" value={promoCode}
-                      onChange={(event) => { setPromoCode(event.target.value.toUpperCase()); setPromoApplied(false); setPromoError(null); }}
+                      onChange={(event) => handlePromoCodeChange(event.target.value)}
                       onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); handleApplyPromo(); } }}
                       placeholder="Enter code"
                       className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-xs uppercase outline-none focus:border-pub-primary" />
-                    {promoApplied ? (
+                    {promoValidated ? (
                       <button type="button" onClick={handleRemovePromo}
                         className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 transition cursor-pointer">Remove</button>
                     ) : (
-                      <button type="button" onClick={() => handleApplyPromo()} disabled={!promoCode.trim() || priceLoading}
-                        className="rounded-lg bg-pub-primary px-3 py-2 text-xs font-bold text-white hover:bg-pub-primary-dark disabled:opacity-50 transition cursor-pointer">Apply</button>
+                      <button type="button" onClick={() => handleApplyPromo()} disabled={!promoCode.trim() || priceLoading || promoApplied}
+                        className="rounded-lg bg-pub-primary px-3 py-2 text-xs font-bold text-white hover:bg-pub-primary-dark disabled:opacity-50 transition cursor-pointer">{promoApplied ? "Validating…" : "Apply Code"}</button>
                     )}
                   </div>
-                  {promoError && <p className="mt-2 text-[11px] font-semibold text-rose-600">{promoError}</p>}
-                  {!promoApplied && priceEstimate && Number(priceEstimate.discount_amount) > 0 && (
+                  {promoValidated && priceEstimate && Number(priceEstimate.manual_promo_discount_amount ?? 0) > 0 && (
+                    <p role="status" className="mt-2 text-[11px] font-semibold text-emerald-700">
+                      Promo code applied. You saved {format(Number(priceEstimate.manual_promo_discount_amount), priceEstimate.currency)}.
+                    </p>
+                  )}
+                  {promoError && <p role="alert" className="mt-2 text-[11px] font-semibold text-rose-600">{promoError}</p>}
+                  {!promoValidated && priceEstimate && Number(priceEstimate.automatic_discount_amount ?? priceEstimate.discount_amount) > 0 && (
                     <p className="mt-2 text-[11px] font-semibold text-emerald-700">Best eligible discount applied automatically.</p>
                   )}
                 </div>
@@ -2849,7 +2888,7 @@ export default function DynamicTourBookingPage() {
 
                     <div className="space-y-2">
                       {availableCoupons.map((coupon) => {
-                        const isApplied = promoApplied && promoCode.toUpperCase() === coupon.code.toUpperCase();
+                        const isApplied = promoValidated && promoCode.toUpperCase() === coupon.code.toUpperCase();
                         return (
                           <div
                             key={coupon.code}
@@ -2913,12 +2952,12 @@ export default function DynamicTourBookingPage() {
                               ) : (
                                 <button
                                   type="button"
-                                  onClick={() => handleApplyPromo(coupon.code)}
+                                  onClick={() => handleSelectPromoCode(coupon.code)}
                                   disabled={priceLoading}
                                   className="inline-flex items-center gap-1 text-[11px] font-bold text-pub-primary hover:text-white bg-white hover:bg-pub-primary border border-pub-primary px-3 py-1 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
                                 >
                                   <Ticket size={12} />
-                                  Apply Coupon
+                                  Enter code
                                 </button>
                               )}
                             </div>
@@ -2955,7 +2994,10 @@ export default function DynamicTourBookingPage() {
                           </p>
                         </div>
                         <span className="font-bold text-slate-900">
-                          {format(Number(priceEstimate.base_amount), priceEstimate.currency)}
+                          {format(
+                            Number(priceEstimate.base_amount) + Number(priceEstimate.supplier_offer_discount_amount ?? 0),
+                            priceEstimate.currency,
+                          )}
                         </span>
                       </div>
 
@@ -2978,15 +3020,22 @@ export default function DynamicTourBookingPage() {
                         </div>
                       )}
 
-                      {Number(priceEstimate.discount_amount) > 0 && (
+                      {Number(priceEstimate.supplier_offer_discount_amount ?? 0) > 0 && (
                         <div className="flex items-center justify-between text-emerald-600 pt-1.5 border-t border-slate-100">
-                          <span className="font-medium flex items-center gap-1">
-                            <Tag size={12} />
-                            <span>{promoApplied ? `Promo code ${promoCode}` : "Automatic discount"}</span>
-                          </span>
-                          <span className="font-bold">
-                            - {format(Number(priceEstimate.discount_amount), priceEstimate.currency)}
-                          </span>
+                          <span className="font-medium flex items-center gap-1"><Tag size={12} /><span>Supplier offer</span></span>
+                          <span className="font-bold">- {format(Number(priceEstimate.supplier_offer_discount_amount), priceEstimate.currency)}</span>
+                        </div>
+                      )}
+                      {Number(priceEstimate.automatic_discount_amount ?? (!promoApplied ? priceEstimate.discount_amount : 0)) > 0 && (
+                        <div className="flex items-center justify-between text-emerald-600 pt-1.5 border-t border-slate-100">
+                          <span className="font-medium flex items-center gap-1"><Tag size={12} /><span>Automatic Tourvaa offer</span></span>
+                          <span className="font-bold">- {format(Number(priceEstimate.automatic_discount_amount ?? priceEstimate.discount_amount), priceEstimate.currency)}</span>
+                        </div>
+                      )}
+                      {promoValidated && Number(priceEstimate.manual_promo_discount_amount ?? 0) > 0 && (
+                        <div className="flex items-center justify-between text-emerald-600 pt-1.5 border-t border-slate-100">
+                          <span className="font-medium flex items-center gap-1"><Tag size={12} /><span>Promo code {promoCode}</span></span>
+                          <span className="font-bold">- {format(Number(priceEstimate.manual_promo_discount_amount), priceEstimate.currency)}</span>
                         </div>
                       )}
 
@@ -3088,6 +3137,17 @@ export default function DynamicTourBookingPage() {
           </div>
         )}
       </div>
+      {policyOpen && (
+        <CancellationPolicyModal
+          tourName={policyTour?.title || tour.title}
+          rules={policyTour?.cancellation_policy || []}
+          source={policyTour?.cancellation_policy_source}
+          loading={policyLoading}
+          error={policyError}
+          onRetry={loadCancellationPolicy}
+          onClose={closeCancellationPolicy}
+        />
+      )}
     </main>
   );
 }

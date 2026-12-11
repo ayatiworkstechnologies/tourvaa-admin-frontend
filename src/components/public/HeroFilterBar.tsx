@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, Fragment, type KeyboardEvent as ReactKeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LuCalendarDays as Calendar, LuCheck as Check, LuChevronDown as ChevronDown, LuChevronLeft as ChevronLeft, LuChevronRight as ChevronRight, LuCompass as Compass, LuMinus as Minus, LuPlus as Plus, LuSearch as Search, LuSparkles as Sparkles, LuSun as Sun, LuX as X, LuArrowRight as ArrowRight } from "react-icons/lu";
 import FlagIcon from "@/components/ui/FlagIcon";
@@ -61,28 +61,12 @@ type DestinationCountry = {
   tour_count?: number;
 };
 
-// Every country is offered, but the ones with tours come first (busiest
-// first), then the rest A-Z. Falls back to the given order when no counts
-// are available (e.g. the static fallback list).
+// Offer every country, with countries that have published tours first
+// (busiest first), then countries without tours in alphabetical order.
 function bookableCountries(countries: DestinationCountry[]): DestinationCountry[] {
   if (!countries.some((c) => typeof c.tour_count === "number")) return countries;
   return [...countries].sort((a, b) => (b.tour_count ?? 0) - (a.tour_count ?? 0) || a.country_name.localeCompare(b.country_name));
 }
-
-const FALLBACK_COUNTRIES: DestinationCountry[] = [
-  { country_name: "New Zealand", country_code: "NZ" },
-  { country_name: "Australia", country_code: "AU" },
-  { country_name: "United Kingdom", country_code: "GB" },
-  { country_name: "India", country_code: "IN" },
-  { country_name: "United Arab Emirates", country_code: "AE" },
-  { country_name: "Switzerland", country_code: "CH" },
-  { country_name: "Japan", country_code: "JP" },
-  { country_name: "Türkiye", country_code: "TR" },
-  { country_name: "Italy", country_code: "IT" },
-  { country_name: "France", country_code: "FR" },
-  { country_name: "Spain", country_code: "ES" },
-  { country_name: "Morocco", country_code: "MA" },
-];
 
 export default function HeroFilterBar({
   countries = [],
@@ -158,7 +142,6 @@ export default function HeroFilterBar({
     const departureMonth = travelDateToMonth(travelDate);
     if (departureMonth) {
       params.set("departure_month", departureMonth);
-      params.set("travel_date", departureMonth);
     }
     const { min, max } = durationToRange(duration);
     if (min) params.set("min_days", min);
@@ -188,7 +171,7 @@ export default function HeroFilterBar({
         }`;
 
   const bookable = bookableCountries(countries);
-  const countryList = bookable.length ? bookable : FALLBACK_COUNTRIES;
+  const countryList = bookable;
 
   const togglePanel = (panel: typeof open) => {
     const isOpening = open !== panel;
@@ -408,12 +391,38 @@ function DestinationPanel({
   onClear: () => void;
 }) {
   const [search, setSearch] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
 
   const filtered = useMemo(() => {
     if (!search.trim()) return countries;
-    const q = search.toLowerCase();
-    return countries.filter((c) => c.country_name.toLowerCase().includes(q));
+    const q = search.trim().toLocaleLowerCase();
+    return countries.filter((c) => c.country_name.toLocaleLowerCase().includes(q));
   }, [countries, search]);
+  const currentActiveIndex = filtered.length ? Math.min(activeIndex, filtered.length - 1) : -1;
+
+  const optionsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (currentActiveIndex < 0) return;
+    optionsRef.current
+      ?.querySelector<HTMLElement>(`#destination-country-option-${currentActiveIndex}`)
+      ?.scrollIntoView?.({ block: "nearest" });
+  }, [currentActiveIndex]);
+
+  const handleSearchKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "ArrowDown" && filtered.length) {
+      event.preventDefault();
+      setActiveIndex((index) => (index + 1) % filtered.length);
+    } else if (event.key === "ArrowUp" && filtered.length) {
+      event.preventDefault();
+      setActiveIndex((index) => (index - 1 + filtered.length) % filtered.length);
+    } else if (event.key === "Enter" && currentActiveIndex >= 0) {
+      event.preventDefault();
+      onSelect(filtered[currentActiveIndex].country_name);
+    }
+  };
+
+  const optionId = (index: number) => `destination-country-option-${index}`;
 
   return (
     <div className={`${basePanelClass} left-0 w-[calc(100vw-2rem)] max-w-[340px] translate-x-0 sm:w-[400px] sm:max-w-[calc(100vw-2rem)] lg:w-full lg:min-w-[360px] lg:max-w-sm`}>
@@ -423,8 +432,16 @@ function DestinationPanel({
         <input
           type="text"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search country or destination..."
+          onChange={(e) => { setSearch(e.target.value); setActiveIndex(0); }}
+          onKeyDown={handleSearchKeyDown}
+          role="combobox"
+          aria-label="Enter destination"
+          aria-autocomplete="list"
+          aria-haspopup="listbox"
+          aria-expanded="true"
+          aria-controls="destination-country-options"
+          aria-activedescendant={currentActiveIndex >= 0 ? optionId(currentActiveIndex) : undefined}
+          placeholder="Enter destination"
           className="w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-9 pr-8 py-2.5 text-xs font-semibold text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-100"
           autoFocus
         />
@@ -455,25 +472,31 @@ function DestinationPanel({
       </div>
 
       {/* Destination List */}
-      <div className="max-h-56 space-y-1 overflow-y-auto overscroll-contain pr-1 no-scrollbar sm:max-h-64 lg:max-h-72">
+      <div ref={optionsRef} id="destination-country-options" role="listbox" aria-label="Popular destinations and countries" className="max-h-56 space-y-1 overflow-y-auto overscroll-contain pr-1 no-scrollbar sm:max-h-64 lg:max-h-72">
         {filtered.length > 0 ? (
           filtered.map((country, index) => {
             const isSelected = selected === country.country_name;
+            const isActive = index === currentActiveIndex;
             const hasTours = (country.tour_count ?? 0) > 0;
             // Divider between the countries with tours and the rest.
             const startsOthers = !hasTours && typeof country.tour_count === "number" && index > 0 && (filtered[index - 1].tour_count ?? 0) > 0;
             return (
               <Fragment key={country.country_code || country.country_name}>
               {startsOthers && (
-                <p className="px-1 pb-1 pt-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">More countries</p>
+                <p role="presentation" className="px-1 pb-1 pt-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">More countries</p>
               )}
               <button
                 type="button"
+                id={optionId(index)}
+                role="option"
+                aria-selected={isSelected}
+                tabIndex={-1}
+                onMouseMove={() => setActiveIndex(index)}
                 onClick={() => onSelect(country.country_name)}
                 className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-xs font-bold transition ${
                   isSelected
                     ? "bg-pub-primary text-white shadow-sm"
-                    : "text-slate-800 hover:bg-slate-100/80"
+                    : isActive ? "bg-slate-100 text-slate-900" : "text-slate-800 hover:bg-slate-100/80"
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
@@ -497,7 +520,7 @@ function DestinationPanel({
           })
         ) : (
           <div className="py-8 text-center text-xs text-slate-400">
-            No matching destinations found.
+            {countries.length ? "No matching destinations found." : "No destinations available."}
           </div>
         )}
       </div>
