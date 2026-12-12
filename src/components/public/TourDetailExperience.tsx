@@ -48,6 +48,7 @@ import publicApi, { PublicTourDetail } from "@/lib/api/publicClient";
 import { destinationUrl, slugifyTourSegment } from "@/lib/utils/tourUrl";
 import { useCurrency } from "@/hooks/useCurrency";
 import { mediaUrl } from "@/lib/utils/mediaUrl";
+import { getTourPriceSummary } from "@/lib/tours/tourPriceSummary";
 import {
   getYouTubeEmbedUrl,
   getYouTubeThumbnailUrl,
@@ -1355,24 +1356,20 @@ export default function TourDetailExperience({
     ? Number(priceQuote?.discount_amount || 0)
     : fallbackPromoDiscount;
 
-  const quoteSupplierOfferDiscount = hasQuote
-    ? Number(priceQuote?.supplier_offer_discount_amount || 0)
-    : 0;
-
   const quoteTaxAmount = hasQuote ? Number(priceQuote?.tax_amount || 0) : 0;
   const quoteBookingFeeAmount = hasQuote
     ? Number(priceQuote?.surcharge_amount || 0)
     : 0;
-  const totalDiscountAmount =
-    quoteSupplierOfferDiscount + quoteGroupDiscount + quotePromotionDiscount;
-  // This is the chargeable tour/add-on amount after discounts and before
-  // customer-side taxes and booking fees. Deriving it from the authoritative
-  // final quote keeps it correct for every group tier and add-on selection.
-  const customerPriceAfterDiscounts = Math.max(
-    0,
-    totalAmount - quoteTaxAmount - quoteBookingFeeAmount,
-  );
-  const summaryTotalBeforeDiscounts = customerPriceAfterDiscounts + totalDiscountAmount;
+  // Supplier offer savings are settlement-side: they already shape the quote
+  // base and must not inflate the Tourvaa comparison price or customer savings.
+  const priceSummary = getTourPriceSummary({
+    finalAmount: totalAmount,
+    taxAmount: quoteTaxAmount,
+    feeAmount: quoteBookingFeeAmount,
+    groupDiscountAmount: quoteGroupDiscount,
+    promotionDiscountAmount: quotePromotionDiscount,
+  });
+  const { customerPriceAfterDiscounts, comparisonTotal: summaryTotalBeforeDiscounts, savings: totalDiscountAmount } = priceSummary;
 
   const displayedPerPersonPrice = Math.round(totalAmount / Math.max(1, travellerCount));
 
@@ -1381,7 +1378,6 @@ export default function TourDetailExperience({
   // the selected tier costs than the first (solo) tier, both after discount.
   // The API exposes the raw storefront and supplier-discounted stages. The
   // percentage fallback keeps older API deployments compatible.
-  const supplierDiscountPercent = Number(tour.supplier_discount_percentage ?? 0);
   const tourvaaDiscountPercent = Number(tour.tourvaa_discount_percentage ?? 0);
   // The public badge shows only the Tourvaa offer when one exists; supplier
   // savings remain a separate pre-markup price stage.
@@ -1414,10 +1410,6 @@ export default function TourDetailExperience({
   // cached responses did not, however, which made a real percentage offer
   // show only its final price.  Reconstruct the reference price from the
   // advertised percentage in that backwards-compatible case.
-  const offerMultiplier = 1 - Number(tour.discount_percentage ?? 0) / 100;
-  const fallbackStartingRawOriginalPrice = offerMultiplier > 0 && offerMultiplier < 1
-    ? startingUnitPrice / offerMultiplier
-    : startingOriginalPrice;
   const startingComparisonPrice = Number(
     tourvaaDiscountPercent > 0
       ? cheapestRow?.supplier_discounted_price_per_person ?? startingOriginalPrice
