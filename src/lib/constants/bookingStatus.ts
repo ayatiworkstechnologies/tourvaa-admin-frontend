@@ -63,11 +63,21 @@ export function agentBookingStatusLabel(status?: string, cancellationSource?: st
   return bookingStatusLabel(status, "agent", cancellationSource);
 }
 
-export function agentBookingDecisionLabel(status: string): string | undefined {
+export function agentBookingDetailStatus(status: string, cancellationSource?: string | null) {
   switch (status.trim().toLowerCase()) {
-    case "pending_supplier_acceptance": return "Pending";
-    case "supplier_accepted": return "Accepted";
-    case "confirmed": return "Confirmed";
+    case "pending_supplier_assignment":
+    case "pending_supplier_acceptance":
+    case "supplier_reassignment_required":
+      return { label: "Pending", description: "Booking Request Received" };
+    case "supplier_accepted":
+    case "confirmed":
+      return { label: "Accepted", description: "Booking Confirmed" };
+    case "completed":
+      return { label: "Confirmed", description: "Booking Completed" };
+    case "cancelled":
+      return { label: "Cancelled", description: "Booking Cancelled" };
+    default:
+      return { label: agentBookingStatusLabel(status, cancellationSource) };
   }
 }
 
