@@ -15,6 +15,7 @@ type Payment = {
   booking_code?: string;
   payment_method?: string;
   payment_status?: string;
+  authorized_amount?: string | number | null;
   paid_amount?: string | number;
   total_amount?: string | number;
   currency?: string;
@@ -72,7 +73,20 @@ export default function CustomerPaymentsPage() {
     { key: "booking", header: "Booking", render: (p) => p.booking_id ? <Link className="font-semibold text-dash-brand hover:underline" href={`/customer/bookings/${p.booking_id}`}>{p.booking_code || `Booking #${p.booking_id}`}</Link> : "-" },
     { key: "method", header: "Method", render: (p) => (p.payment_method || "-").replaceAll("_", " "), className: "hidden capitalize text-dash-muted sm:table-cell" },
     { key: "status", header: "Status", render: (p) => <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-bold capitalize ${statusClass(p.payment_status)}`}>{(p.payment_status || "unknown").replaceAll("_", " ")}</span> },
-    { key: "amount", header: "Amount", render: (p) => money(p.paid_amount ?? p.total_amount, p.currency), className: "text-right font-bold text-dash-text" },
+    {
+      key: "amount",
+      header: "Amount",
+      render: (p) => {
+        if (p.payment_status?.toLowerCase() !== "authorized") {
+          return money(p.paid_amount ?? p.total_amount, p.currency);
+        }
+        const authorizedAmount = Number(p.authorized_amount);
+        return Number.isFinite(authorizedAmount) && authorizedAmount > 0
+          ? money(authorizedAmount, p.currency)
+          : "Unavailable";
+      },
+      className: "text-right font-bold text-dash-text",
+    },
     { key: "date", header: "Date", render: (p) => dateText(p.created_at), className: "hidden text-dash-muted md:table-cell" },
   ];
 

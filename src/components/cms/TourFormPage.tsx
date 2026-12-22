@@ -26,21 +26,11 @@ import CurrencySelect from "@/components/ui/CurrencySelect";
 import AdminAssetUpload from "@/components/operations/AdminAssetUpload";
 import { TourWorkspaceHeader } from "@/components/tours/TourWorkspace";
 import { createCms, getCms, listCms, updateCms } from "@/lib/api/services/cmsService";
-import { getPricing, PricingSlab } from "@/lib/api/services/tourDetailService";
+import { getPricing } from "@/lib/api/services/tourDetailService";
 import { useToast } from "@/hooks/useToast";
 import { useConfirm } from "@/hooks/useConfirm";
 import api from "@/lib/api/client";
 import { useGeoCities, useGeoCountries, useGeoStates } from "@/hooks/useGeo";
-import { useCurrency } from "@/hooks/useCurrency";
-
-type ActiveDiscount = {
-  discount_percentage: number | null;
-  original_price_per_person: number | null;
-  discounted_price_per_person: number | null;
-  has_fixed_discount?: boolean;
-  supplier_discount_percentage?: number | null;
-  tourvaa_discount_percentage?: number | null;
-};
 
 type Section = "basic-core" | "basic-descriptions" | "settings" | "location" | "media" | "seo";
 
@@ -811,7 +801,6 @@ export default function TourFormPage({
   formId,
 }: Props) {
   const toast = useToast();
-  const { convert, outputCode } = useCurrency();
   const { confirm, dialog } = useConfirm();
   const showBasic = sections.includes("basic-core");
   // Descriptions belong to the Overview step. Keep this separate opt-in only
@@ -932,13 +921,6 @@ export default function TourFormPage({
   const [loading, setLoading] = useState(Boolean(tourId && !initialData));
   const [saving, setSaving] = useState(false);
   const [conflict, setConflict] = useState<{ message: string; current_updated_by?: number } | null>(null);
-  // Storefront Price preview (Basic Information step) - sourced from the
-  // 1-pax pricing slab so it matches Pricing & Discounts exactly (admins see
-  // its storefront price incl. markup, suppliers their own price).
-  // activeDiscount (services/cms.py _active_discount) only adds the
-  // struck-through original and "% OFF" badge when a discount is live.
-  const [activeDiscount, setActiveDiscount] = useState<ActiveDiscount | null>(null);
-  const [onePaxSlab, setOnePaxSlab] = useState<PricingSlab | null>(null);
 
   const [selectedStateId, setSelectedStateId] = useState<string>(() =>
     String((initialData as { state_id?: unknown } | undefined)?.state_id ?? "")
@@ -1019,7 +1001,6 @@ export default function TourFormPage({
     try {
       const data = await getCms("/tours", tourId);
       reset(normalizeTourForm(data));
-      setActiveDiscount((data as { active_discount?: ActiveDiscount }).active_discount ?? null);
     } catch {
       toast.error("Could not load tour.");
     } finally {
@@ -1036,9 +1017,6 @@ export default function TourFormPage({
     let active = true;
     getPricing(tourId).then((slabs) => {
       if (!active) return;
-      const slab = slabs.find((s) => s.passenger_from <= 1 && (s.passenger_to ?? 1) >= 1) ?? slabs[0] ?? null;
-      setOnePaxSlab(slab);
-
       // Back-fill an existing tour's currency to the supplier's own profile
       // currency the same way a brand-new tour already is (see the
       // "New tours created by a supplier" effect above) - but ONLY when the
@@ -1059,7 +1037,7 @@ export default function TourFormPage({
         });
       }
     }).catch(() => {
-      // Non-fatal -- the Storefront Price preview simply stays hidden.
+      // Non-fatal -- keep the existing currency if pricing cannot be loaded.
     });
     return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1487,65 +1465,6 @@ export default function TourFormPage({
                 <input value={form.tour_code ?? "Assigned on save"} disabled className={`${inputClass} disabled:bg-gray-50 disabled:text-gray-500`} />
               </label>
             )}
-            {tourId && onePaxSlab && (() => {
-              // Admin: the 1-pax storefront price (supplier price + Tourvaa
-              // markup) customers pay. Supplier: their own 1-pax price -- the
-              // API strips storefront/markup fields for suppliers, so the
-              // markup is never shown to them. Shown with or without a
-              // discount; an active discount adds the struck-through original
-              // and the "% OFF" badge.
-              const original = Number((isSupplier ? onePaxSlab.adult_price : onePaxSlab.storefront_adult_price ?? onePaxSlab.adult_price) ?? 0);
-              // Supplier discount reduces the supplier-derived storefront
-              // price first; the TourVaa promotion applies to that result.
-              const supplierDiscountPercent = activeDiscount?.supplier_discount_percentage
-                ?? (activeDiscount?.tourvaa_discount_percentage ? 0 : activeDiscount?.discount_percentage ?? 0);
-              const tourvaaDiscountPercent = isSupplier ? 0 : (activeDiscount?.tourvaa_discount_percentage ?? 0);
-              const discountPercent = isSupplier ? supplierDiscountPercent : tourvaaDiscountPercent || supplierDiscountPercent;
-              const afterSupplierDiscount = original * (1 - supplierDiscountPercent / 100);
-              const discounted = isSupplier ? afterSupplierDiscount : afterSupplierDiscount * (1 - tourvaaDiscountPercent / 100);
-              const comparisonPrice = tourvaaDiscountPercent > 0 ? afterSupplierDiscount : original;
-              const hasFixedDiscount = activeDiscount?.has_fixed_discount === true;
-              const money = (n: number) => {
-                const amount = isSupplier ? convert(n, onePaxSlab.currency) : n;
-                const currency = isSupplier ? outputCode(onePaxSlab.currency) : onePaxSlab.currency;
-                return `${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
-              };
-              return (
-                <div className="sm:col-span-2">
-                  <span className="mb-1 block text-xs font-bold uppercase text-dash-subtle">
-                    {isSupplier ? "Your price (1 pax)" : "Storefront price (1 pax)"}
-                  </span>
-                  <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dash-border bg-[#F7F9FC] px-4 py-3">
-                    {hasFixedDiscount ? (
-                      <span className="text-sm font-semibold text-dash-text">
-                        Fixed offer; final savings depend on the booking total.
-                      </span>
-                    ) : (
-                      <>
-                        {discountPercent > 0 && (
-                          <span className="text-sm font-medium text-dash-subtle line-through decoration-red-400 decoration-2">{money(comparisonPrice)}</span>
-                        )}
-                        <span className="text-lg font-black text-dash-text">{money(discounted)}</span>
-                        {discountPercent > 0 && (
-                          <span className="rounded-full bg-red-100 px-2.5 py-1 text-[11px] font-black uppercase tracking-wide text-red-700">
-                            {discountPercent}% OFF
-                          </span>
-                        )}
-                      </>
-                    )}
-                  </div>
-                  <p className="mt-1 text-[11px] text-dash-subtle">
-                    {hasFixedDiscount
-                      ? "The fixed-value offer is calculated against the eligible booking subtotal."
-                      : isSupplier
-                      ? (discountPercent > 0 ? "Your 1-pax adult price from the Pricing step, with your active supplier discount applied." : "Your 1-pax adult price from the Pricing step.")
-                      : (discountPercent > 0
-                        ? "Supplier discount applies before markup, then the TourVaa offer applies to the storefront price -- what customers see right now."
-                        : "Supplier price + Tourvaa markup -- what customers see on the storefront right now.")}
-                  </p>
-                </div>
-              );
-            })()}
             {textFields.map(([key, label]) => {
               const isRequired = key === "title";
               return (

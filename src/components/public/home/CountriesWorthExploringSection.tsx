@@ -1,9 +1,8 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element */
-
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import MarketingImage from "@/components/public/MarketingImage";
 import { useSectionCopy, text } from "./useSectionCopy";
 import {
   LuArrowRight as ArrowRight,
@@ -43,9 +42,12 @@ export function CountryWorthExploringCard({
       {/* Top Image Container */}
       <div className="relative h-48 sm:h-52 w-full overflow-hidden rounded-[16px] bg-slate-100 shrink-0">
         <Link href={href} className="block h-full w-full">
-          <img
+          <MarketingImage
+            key={country.image}
             src={country.image}
             alt={country.name}
+            fill
+            sizes="(min-width: 1024px) 25vw, (min-width: 768px) 34vw, (min-width: 640px) 50vw, 100vw"
             className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-106"
           />
         </Link>

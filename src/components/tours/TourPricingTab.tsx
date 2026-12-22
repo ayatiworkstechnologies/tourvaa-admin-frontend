@@ -452,8 +452,8 @@ export default function TourPricingTab({
               const commissionPercent = Number(r.commission_percentage ?? 0);
               const adultFinancials = calculateAdminPricingPreview(adultOrig, Number(supplierDiscountPercent ?? 0), commissionPercent, Number(mkp), Number(tourvaaDiscountPercent ?? 0));
               const childFinancials = calculateAdminPricingPreview(childOrig, Number(supplierDiscountPercent ?? 0), commissionPercent, Number(mkp), Number(tourvaaDiscountPercent ?? 0));
-              const { supplierPriceToTourvaa: adultToTourvaa, supplierPayout: adultSupplierPayout, storefrontPrice: adultStorefront, customerPrice: adultFinal, netProfit: adultProfit } = adultFinancials;
-              const { supplierPriceToTourvaa: childToTourvaa, supplierPayout: childSupplierPayout, storefrontPrice: childStorefront, customerPrice: childFinal, netProfit: childProfit } = childFinancials;
+              const { supplierPriceToTourvaa: adultToTourvaa, storefrontPrice: adultStorefront, customerPrice: adultFinal, netProfit: adultProfit } = adultFinancials;
+              const { supplierPriceToTourvaa: childToTourvaa, storefrontPrice: childStorefront, customerPrice: childFinal, netProfit: childProfit } = childFinancials;
               return (
                 <tr key={r.id ?? idx} className="transition-colors hover:bg-dash-bg/40">
                   <td className="px-4 py-3.5 align-middle">
@@ -465,7 +465,6 @@ export default function TourPricingTab({
                   <td className="border-l border-dash-border-soft/60 px-4 py-3.5 align-middle">
                     <div className="flex flex-col">
                       <span className="text-base font-black text-dash-body">{fmt(adultToTourvaa, r.currency)}</span>
-                      {commissionPercent > 0 && <span className="text-[10px] font-semibold text-dash-subtle">Supplier payout after commission: {fmt(adultSupplierPayout, r.currency)}</span>}
                       {supplierDiscountPercent ? (
                         <span className="flex items-center gap-1.5 text-[11px] text-dash-subtle">
                           <span className="line-through">{fmt(adultOrig, r.currency)}</span>
@@ -478,7 +477,6 @@ export default function TourPricingTab({
                   <td className="border-r border-dash-border-soft/60 px-4 py-3.5 align-middle">
                     <div className="flex flex-col">
                       <span className="text-base font-black text-dash-body">{fmt(childToTourvaa, r.currency)}</span>
-                      {commissionPercent > 0 && <span className="text-[10px] font-semibold text-dash-subtle">Supplier payout after commission: {fmt(childSupplierPayout, r.currency)}</span>}
                       {supplierDiscountPercent ? (
                         <span className="flex items-center gap-1.5 text-[11px] text-dash-subtle">
                           <span className="line-through">{fmt(childOrig, r.currency)}</span>
@@ -493,7 +491,6 @@ export default function TourPricingTab({
                       <span className="inline-flex items-center gap-1 rounded-full border border-dash-border bg-dash-bg px-2.5 py-0.5 text-xs font-bold text-dash-body">
                         <Percent size={10} />{Number(mkp)}%
                       </span>
-                      {commissionPercent > 0 && <span className="mt-1 text-[10px] font-semibold text-violet-700">{commissionPercent}% commission</span>}
                     </div>
                   </td>
                   {/* Tourvaa Profit - Adult */}

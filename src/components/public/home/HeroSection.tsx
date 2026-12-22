@@ -36,7 +36,8 @@ export default function HeroSection({
   initialHeroExtras,
   initialCountries,
 }: HeroSectionProps) {
-  const [banners, setBanners] = useState<CmsBanner[]>(initialBanners || []);
+  const [banners, setBanners] = useState<CmsBanner[]>(() => initialBanners?.filter((banner) => banner.is_active) ?? []);
+  const [bannerStatus, setBannerStatus] = useState<"loading" | "ready" | "error">(initialBanners === undefined ? "loading" : "ready");
   const [bannerIndex, setBannerIndex] = useState(0);
   const [heroExtras, setHeroExtras] = useState<Partial<HeroExtrasBlock>>(
     initialHeroExtras || {},
@@ -155,12 +156,14 @@ export default function HeroSection({
   useEffect(() => {
     let active = true;
 
-    if (!initialBanners?.length) {
+    if (initialBanners === undefined) {
       fetchHomepageBanners()
         .then((data) => {
-          if (active && data?.length) setBanners(data);
+          if (!active) return;
+          setBanners(data.filter((banner) => banner.is_active));
+          setBannerStatus("ready");
         })
-        .catch(() => {});
+        .catch(() => { if (active) setBannerStatus("error"); });
     }
 
     if (!initialCountries?.length) {
@@ -200,7 +203,7 @@ export default function HeroSection({
     return () => window.clearInterval(timer);
   }, [banners.length, heroVideo]);
 
-  const heroTitle = banner?.title || "Endless destinations. One easy search.";
+  const heroTitle = bannerStatus === "ready" ? (banner?.title || "Endless destinations. One easy search.") : "Find your next tour";
 
   const heroOfferText =
     heroExtras.offer_text !== undefined
@@ -215,8 +218,8 @@ export default function HeroSection({
       <div className="relative z-30 mx-auto max-w-[1480px] px-3 pt-3 pb-4 sm:px-5 sm:pb-6">
         <section className="relative flex min-h-[520px] w-full flex-col items-center justify-between rounded-[20px] p-4 text-center text-white shadow-[0_12px_40px_rgba(15,23,42,0.12)] sm:min-h-[540px] sm:p-6">
           {/* Background image/video & gradient overlay */}
-          <div className="absolute inset-0 overflow-hidden rounded-[20px] pointer-events-none">
-            {heroVideo ? (
+          <div className="absolute inset-0 overflow-hidden rounded-[20px] bg-[#0B1527] pointer-events-none">
+            {bannerStatus !== "ready" ? null : heroVideo ? (
               <video
                 key={heroVideo}
                 src={heroVideo}
@@ -236,7 +239,7 @@ export default function HeroSection({
             ) : (
               <MarketingImage
                 fill
-                sizes="100vw"
+                sizes="(max-width: 639px) calc(100vw - 24px), (max-width: 1480px) calc(100vw - 40px), 1440px"
                 preload
                 key={heroImage}
                 src={heroImage}

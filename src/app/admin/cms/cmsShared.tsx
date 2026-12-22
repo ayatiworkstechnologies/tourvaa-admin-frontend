@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LuPlus as Plus, LuTrash2 as Trash2, LuPencil as Pencil, LuCheck as Check, LuRefreshCw as RefreshCw, LuChevronDown as ChevronDown, LuPercent as Percent, LuX as X, LuSearch as Search } from "react-icons/lu";
 import api from "@/lib/api/client";
+import { fetchCmsCountryOptions } from "@/lib/api/cmsCountries";
+import LegalRichTextEditor from "@/components/admin/cms/LegalRichTextEditor";
 import ActionModal from "@/components/operations/ActionModal";
 import AdminAssetUpload from "@/components/operations/AdminAssetUpload";
 import DataTable, { DataTableColumn } from "@/components/ui/DataTable";
@@ -215,7 +217,7 @@ export type TabConfig = {
 // A "block" tab edits a single key/JSON record (GET/PUT /cms/content-blocks/{blockKey})
 // instead of a list of rows - used for one-off homepage sections that don't
 // need their own table (hero extras, About Tourvaa, blog teaser, transfers banner).
-type BlockFieldType = "text" | "textarea" | "url" | "email" | "number" | "asset" | "boolean" | "list" | "records" | "countries";
+type BlockFieldType = "text" | "textarea" | "url" | "email" | "number" | "date" | "asset" | "boolean" | "list" | "records" | "countries";
 export type ContentBlockTabConfig = {
   key: string;
   label: string;
@@ -234,7 +236,7 @@ export type ContentBlockTabConfig = {
     subfields?: {
       key: string;
       label: string;
-      type: "text" | "textarea" | "csv" | "asset" | "select" | "url" | "number";
+      type: "text" | "textarea" | "rich-text" | "csv" | "asset" | "select" | "url" | "number";
       options?: FieldOption[];
       placeholder?: string;
     }[];
@@ -340,7 +342,11 @@ export const TABS: TabConfig[] = [
     label: "Hero",
     endpoint: "/cms/homepage-banners",
     columns: [
-      { key: "image", header: "Preview", render: (item) => renderImagePreview(item, "image", "Banner image"), className: "w-32" },
+      { key: "image", header: "Preview", render: (item) => (
+        !getStringValue(item, "image").trim() && getStringValue(item, "video").trim()
+          ? <span className="text-xs font-semibold text-dash-subtle">Video only</span>
+          : renderImagePreview(item, "image", "Banner image")
+      ), className: "w-32" },
       { key: "title", header: "Title" },
       { key: "subtitle", header: "Subtitle" },
       { key: "video", header: "Video", render: (item) => (getStringValue(item, "video") ? "Yes" : "-") },
@@ -408,6 +414,7 @@ export const TABS: TabConfig[] = [
     label: "Countries",
     endpoint: "/cms/popular-destinations",
     columns: [
+      { key: "image", header: "Preview", render: (item) => renderImagePreview(item, "image", "Country card image") },
       { key: "title", header: "Country Name" },
       { key: "rating", header: "Rating" },
       { key: "href", header: "Destination Link" },
@@ -416,6 +423,7 @@ export const TABS: TabConfig[] = [
     ],
     formFields: [
       { key: "country_id", label: "Country Name", type: "select", required: true },
+      { key: "image", label: "Country Card Image", type: "asset" },
       { key: "rating", label: "Rating (0-5)", type: "number", min: 0, max: 5, step: 0.1 },
       { key: "href", label: "Destination Link", type: "text" },
       { key: "package_count", label: "Package Count", type: "number", min: 0, step: 1 },
@@ -601,6 +609,11 @@ const PARTNER_FOOTER_LINK_DEFAULTS = {
     { label: "Contact Us", url: "/contact" },
   ],
 } as const;
+
+const legalMetadataFields = [
+  { key: "last_updated", label: "Last Updated", type: "date", hint: "Set the date of the published policy revision." },
+  { key: "policy_version", label: "Policy Version", type: "text", placeholder: "e.g. 2.5" },
+] as const;
 
 export const CONTENT_BLOCK_TABS: ContentBlockTabConfig[] = [
   {
@@ -1114,6 +1127,7 @@ export const CONTENT_BLOCK_TABS: ContentBlockTabConfig[] = [
       { key: "title", label: "Page Title", type: "text" as const },
       { key: "subtitle", label: "Subtitle", type: "textarea" as const },
       { key: "intro", label: "Intro Note (shown above the numbered clauses)", type: "textarea" as const },
+      ...legalMetadataFields,
     ],
   })),
   ...(["terms", "privacy", "cookie"] as const).map((page) => ({
@@ -1128,7 +1142,7 @@ export const CONTENT_BLOCK_TABS: ContentBlockTabConfig[] = [
         hint: "Leave empty to use the built-in legal text. Editing this list replaces ALL sections below - add a new entry to append a new clause without losing the others.",
         subfields: [
           { key: "title", label: "Section Title", type: "text" as const },
-          { key: "body", label: "Body (one paragraph per line)", type: "textarea" as const },
+          { key: "body", label: page === "cookie" ? "Body (one paragraph per line)" : "Body", type: page === "cookie" ? "textarea" as const : "rich-text" as const },
         ],
       },
     ],
@@ -1139,14 +1153,37 @@ export const CONTENT_BLOCK_TABS: ContentBlockTabConfig[] = [
       { key: "title", label: "Page Title", type: "text" as const },
       { key: "subtitle", label: "Subtitle", type: "textarea" as const },
       { key: "intro", label: "Intro", type: "textarea" as const },
+      ...legalMetadataFields,
     ] },
     { key: `${page}-sections`, label: "Clauses / Sections", blockKey: `${page.replaceAll("-", "_")}_sections`, fields: [
       { key: "items", label: "Numbered Sections", type: "records" as const, hint: "Add approved policy text here. Until sections are added, the existing general policy is shown.", subfields: [
         { key: "title", label: "Section Title", type: "text" as const },
-        { key: "body", label: "Body (one paragraph per line)", type: "textarea" as const },
+        { key: "body", label: "Body", type: "rich-text" as const },
       ] },
     ] },
   ]),
+
+  {
+    key: "help-centre-page-hero",
+    label: "Page Header",
+    blockKey: "help_centre_page_hero",
+    fields: [
+      { key: "title", label: "Page Title", type: "text" },
+      { key: "subtitle", label: "Page Subtitle / Description", type: "textarea" },
+    ],
+  },
+  {
+    key: "help-centre-page-sections",
+    label: "Content Sections",
+    blockKey: "help_centre_page_sections",
+    fields: [{
+      key: "items", label: "Sections", type: "records", maxItems: 100,
+      subfields: [
+        { key: "title", label: "Section Title", type: "text" },
+        { key: "body", label: "Body", type: "rich-text" },
+      ],
+    }],
+  },
 
   // ---- Travel Advice page (see TravelAdvicePageEditor) ---------------------
   {
@@ -1456,17 +1493,29 @@ function safeJsonArray<T = unknown>(raw: unknown): T[] {
 // Editor for a single key/JSON homepage content block (About Tourvaa, the
 // blog teaser banner, etc) - unlike CmsTabPanel this isn't a list of rows,
 // just one form that GETs/PUTs /cms/content-blocks/{blockKey}.
-export function ContentBlockPanel({ tab, onChanged }: { tab: ContentBlockTabConfig; onChanged?: () => void }) {
+export function ContentBlockPanel({ tab, onChanged, onRecordsPreview, onValuesPreview, useDraft = false }: {
+  tab: ContentBlockTabConfig;
+  onChanged?: () => void;
+  onRecordsPreview?: (items: Record<string, string>[]) => void;
+  onValuesPreview?: (values: Record<string, string>) => void;
+  useDraft?: boolean;
+}) {
   const toast = useToast();
   const [values, setValues] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [loadedVersion, setLoadedVersion] = useState<number | null>(null);
+  const hasRichText = tab.fields.some((field) => field.subfields?.some((subfield) => subfield.type === "rich-text"));
 
+  const blockUrl = `/cms/content-blocks/${tab.blockKey}`;
+  const editUrl = useDraft ? `${blockUrl}/draft` : blockUrl;
+  const versioned = hasRichText || useDraft;
   const fetchBlock = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await api.get(`/cms/content-blocks/${tab.blockKey}`);
+      const res = await api.get(editUrl);
       const data = (res.data?.data?.data ?? {}) as Record<string, unknown>;
+      if (versioned) setLoadedVersion(Number(res.data?.data?.version ?? 0));
       setValues(Object.fromEntries(tab.fields.map((f) => {
         const fieldValue = data[f.key];
         if (f.type === "list" && Array.isArray(fieldValue)) return [f.key, JSON.stringify(fieldValue)];
@@ -1479,6 +1528,7 @@ export function ContentBlockPanel({ tab, onChanged }: { tab: ContentBlockTabConf
           };
           return [f.key, JSON.stringify((fieldValue as Record<string, unknown>[]).map((rec) => ({
             ...(tab.blockKey === "contact_page_offices" ? { office_id: String(rec.office_id || crypto.randomUUID()) } : {}),
+            ...(f.subfields?.some((field) => field.type === "rich-text") ? { _editorId: crypto.randomUUID() } : {}),
             ...Object.fromEntries((f.subfields ?? []).map((sf) => {
               const fallback = tab.blockKey === "contact_page_offices" ? legacyOfficeLocations[String(rec.office_id || "") ]?.[sf.key as "location" | "latitude" | "longitude"] : undefined;
               const value = Object.prototype.hasOwnProperty.call(rec, sf.key) ? rec[sf.key] : fallback;
@@ -1493,11 +1543,23 @@ export function ContentBlockPanel({ tab, onChanged }: { tab: ContentBlockTabConf
     } finally {
       setLoading(false);
     }
-  }, [tab, toast]);
+  }, [tab, toast, editUrl, versioned]);
 
   useEffect(() => { void fetchBlock(); }, [fetchBlock]);
 
+  useEffect(() => {
+    if (!loading) onValuesPreview?.(values);
+  }, [loading, onValuesPreview, values]);
+
+  const previewItems = values.items;
+  useEffect(() => {
+    if (!loading && previewItems !== undefined) {
+      onRecordsPreview?.(safeJsonArray<Record<string, string>>(previewItems).filter((item) => item.title?.trim() || item.body?.trim()));
+    }
+  }, [loading, onRecordsPreview, previewItems]);
+
   const save = async () => {
+    if (versioned && loadedVersion === null) return;
     const emailField = tab.fields.find((field) => field.type === "email");
     const emailValue = emailField ? (values[emailField.key] ?? "").trim() : "";
     if (emailValue && !validateEmail(emailValue)) {
@@ -1533,7 +1595,13 @@ export function ContentBlockPanel({ tab, onChanged }: { tab: ContentBlockTabConf
           ? safeJsonArray<Record<string, string>>(raw)
               .map((rec) => ({
                 ...(tab.blockKey === "contact_page_offices" ? { office_id: rec.office_id || crypto.randomUUID() } : {}),
-                ...Object.fromEntries((f.subfields ?? []).map((sf) => [sf.key, sf.type === "csv" ? (rec[sf.key] ?? "").split(",").map((v) => v.trim()).filter(Boolean) : sf.type === "number" ? ((rec[sf.key] ?? "").trim() ? Number(rec[sf.key]) : null) : (rec[sf.key] ?? "").trim()])),
+                ...Object.fromEntries((f.subfields ?? []).map((sf) => {
+                  const value = rec[sf.key] ?? "";
+                  if (sf.type === "rich-text") return [sf.key, value];
+                  if (sf.type === "csv") return [sf.key, value.split(",").map((v) => v.trim()).filter(Boolean)];
+                  if (sf.type === "number") return [sf.key, value.trim() ? Number(value) : null];
+                  return [sf.key, value.trim()];
+                })),
               }))
               .filter((rec) => Object.values(rec).some((v) => (Array.isArray(v) ? v.length : v)))
               .slice(0, f.maxItems ?? Number.MAX_SAFE_INTEGER)
@@ -1549,16 +1617,32 @@ export function ContentBlockPanel({ tab, onChanged }: { tab: ContentBlockTabConf
       // Keep keys this form doesn't edit (e.g. a section's `enabled` flag,
       // which is switched from the Home Page section list) - re-read the
       // latest block so a switch flipped after this form loaded isn't undone.
-      const latestResponse = await api.get(`/cms/content-blocks/${tab.blockKey}`).then((r) => r.data?.data ?? {}).catch(() => ({}));
+      const latestResponse = useDraft ? undefined : await api.get(editUrl).then((r) => r.data?.data ?? {}).catch(() => ({}));
       const latest = (latestResponse?.data ?? {}) as Record<string, unknown>;
-      await api.put(`/cms/content-blocks/${tab.blockKey}`, {
+      const saved = await api.put(editUrl, {
         data: { ...latest, ...data },
-        expected_version: Number(latestResponse?.version ?? 0),
+        expected_version: versioned ? loadedVersion : Number(latestResponse?.version ?? 0),
       });
-      toast.success(`${tab.label} updated.`);
+      if (versioned) setLoadedVersion(Number(saved.data?.data?.version ?? (loadedVersion ?? 0) + 1));
+      toast.success(useDraft ? `${tab.label} draft saved.` : `${tab.label} updated.`);
+      onChanged?.();
+    } catch (error: unknown) {
+      const conflict = versioned && (error as { response?: { status?: number } } | null)?.response?.status === 409;
+      toast.error(conflict ? (useDraft ? "The draft changed. Copy your edits before reloading this editor." : "The published clauses changed. Copy your edits before reloading this editor.") : `Could not save ${tab.label}.`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const publishDraft = async () => {
+    setSaving(true);
+    try {
+      const published = await api.post(`${blockUrl}/publish`, { expected_version: loadedVersion });
+      setLoadedVersion(Number(published.data.data.version));
+      toast.success(`${tab.label} published.`);
       onChanged?.();
     } catch {
-      toast.error(`Could not save ${tab.label}.`);
+      toast.error(`Could not publish ${tab.label}. Check whether the saved draft changed.`);
     } finally {
       setSaving(false);
     }
@@ -1596,7 +1680,7 @@ export function ContentBlockPanel({ tab, onChanged }: { tab: ContentBlockTabConf
                       {safeJsonArray<Record<string, string>>(values[f.key]).map((rec, idx, all) => {
                         const setAll = (next: Record<string, string>[]) => setValues((v) => ({ ...v, [f.key]: JSON.stringify(next) }));
                         return (
-                          <div key={idx} className="space-y-2 rounded-xl border border-dash-border bg-slate-50/60 p-3">
+                          <div key={rec._editorId ?? idx} className="min-w-0 space-y-2 rounded-xl border border-dash-border bg-slate-50/60 p-3">
                             {(f.subfields ?? []).map((sf) => (
                               <div key={sf.key}>
                                 {sf.type !== "asset" && (
@@ -1606,6 +1690,11 @@ export function ContentBlockPanel({ tab, onChanged }: { tab: ContentBlockTabConf
                                   <AdminAssetUpload
                                     label={sf.label}
                                     kind="asset"
+                                    value={rec[sf.key] ?? ""}
+                                    onChange={(value) => setAll(all.map((r, i) => (i === idx ? { ...r, [sf.key]: value } : r)))}
+                                  />
+                                ) : sf.type === "rich-text" ? (
+                                  <LegalRichTextEditor
                                     value={rec[sf.key] ?? ""}
                                     onChange={(value) => setAll(all.map((r, i) => (i === idx ? { ...r, [sf.key]: value } : r)))}
                                   />
@@ -1640,6 +1729,31 @@ export function ContentBlockPanel({ tab, onChanged }: { tab: ContentBlockTabConf
                                 )}
                               </div>
                             ))}
+                            {useDraft && (
+                              <div className="flex flex-wrap gap-2">
+                                {([-1, 1] as const).map((direction) => {
+                                  const target = idx + direction;
+                                  const label = direction === -1 ? "Move up" : "Move down";
+                                  return (
+                                    <button
+                                      key={direction}
+                                      type="button"
+                                      aria-label={`${label} section ${idx + 1}`}
+                                      disabled={target < 0 || target >= all.length}
+                                      onClick={() => {
+                                        const next = [...all];
+                                        next.splice(idx, 1);
+                                        next.splice(target, 0, rec);
+                                        setAll(next);
+                                      }}
+                                      className="rounded-lg border border-dash-border px-3 py-1 text-xs font-bold text-dash-text disabled:opacity-40"
+                                    >
+                                      {label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
                             <button type="button" onClick={async () => {
                               const label = rec.location?.trim() || "this office";
                               if (tab.blockKey === "contact_page_offices" && !(await confirm({ title: "Remove office", message: `Remove ${label} from the draft?`, confirmLabel: "Remove", danger: true }))) return;
@@ -1651,7 +1765,11 @@ export function ContentBlockPanel({ tab, onChanged }: { tab: ContentBlockTabConf
                       <button
                         type="button"
                         disabled={typeof f.maxItems === "number" && safeJsonArray<Record<string, string>>(values[f.key]).length >= f.maxItems}
-                        onClick={() => setValues((v) => ({ ...v, [f.key]: JSON.stringify([...safeJsonArray<Record<string, string>>(v[f.key]), tab.blockKey === "contact_page_offices" ? { office_id: crypto.randomUUID() } : {}]) }))}
+                        onClick={() => {
+                          const record = tab.blockKey === "contact_page_offices" ? { office_id: crypto.randomUUID() }
+                            : f.subfields?.some((field) => field.type === "rich-text") ? { _editorId: crypto.randomUUID() } : {};
+                          setValues((v) => ({ ...v, [f.key]: JSON.stringify([...safeJsonArray<Record<string, string>>(v[f.key]), record]) }));
+                        }}
                         className="rounded-xl border border-dashed border-[#9CCFF0] px-3 py-2 text-xs font-bold text-[#0284C7] hover:bg-[#F7FBFF] disabled:cursor-not-allowed disabled:border-slate-200 disabled:text-dash-subtle disabled:hover:bg-transparent"
                       >
                         {typeof f.maxItems === "number" && safeJsonArray<Record<string, string>>(values[f.key]).length >= f.maxItems
@@ -1712,7 +1830,8 @@ export function ContentBlockPanel({ tab, onChanged }: { tab: ContentBlockTabConf
                     />
                   ) : (
                     <input
-                      type={f.type === "url" || f.type === "email" ? f.type : f.type === "number" ? "number" : "text"}
+                      type={f.type === "url" || f.type === "email" || f.type === "number" || f.type === "date" ? f.type : "text"}
+                      aria-label={f.key === "last_updated" || f.key === "policy_version" ? f.label : undefined}
                       value={values[f.key] ?? ""}
                       placeholder={f.placeholder}
                       onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
@@ -1726,12 +1845,22 @@ export function ContentBlockPanel({ tab, onChanged }: { tab: ContentBlockTabConf
             <div className="mt-5 flex flex-wrap gap-2 border-t border-dash-border pt-4">
               <button
                 type="button"
-                disabled={saving}
+                disabled={saving || (versioned && loadedVersion === null)}
                 onClick={save}
                 className="inline-flex items-center gap-2 rounded-xl bg-[#0284C7] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#0369A1] disabled:opacity-60"
               >
-                <Check size={14} /> {saving ? "Saving..." : "Save"}
+                <Check size={14} /> {saving ? (useDraft ? "Working..." : "Saving...") : useDraft ? "Save Draft" : "Save"}
               </button>
+              {useDraft && (
+                <button
+                  type="button"
+                  disabled={saving || !loadedVersion}
+                  onClick={publishDraft}
+                  className="rounded-xl border border-dash-border px-4 py-2.5 text-sm font-bold text-dash-text disabled:opacity-60"
+                >
+                  Publish Saved Draft
+                </button>
+              )}
             </div>
           </>
         )}
@@ -2269,8 +2398,8 @@ export function CmsTabPanel({ tab, onChanged, selectedCountryId: controlledCount
   useEffect(() => {
     if (!isDestinationTab && !isCountryPageTab && !isFavouriteCountriesTab) return;
     let cancelled = false;
-    api.get("/geo/countries")
-      .then((res) => { if (!cancelled) setCountryOptions(res.data?.data ?? []); })
+    fetchCmsCountryOptions()
+      .then((countries) => { if (!cancelled) setCountryOptions(countries); })
       .catch(() => { if (!cancelled) setCountryOptions([]); });
     return () => { cancelled = true; };
   }, [isDestinationTab, isCountryPageTab, isFavouriteCountriesTab]);
@@ -2583,7 +2712,7 @@ export function CmsTabPanel({ tab, onChanged, selectedCountryId: controlledCount
                 {f.type === "asset" || f.type === "video" ? (
                   <AdminAssetUpload
                     label={`${f.label}${f.required ? " *" : ""}`}
-                    kind={f.type}
+                    kind={isDestinationTab && f.key === "image" ? "image" : f.type}
                     value={formValues[f.key] ?? ""}
                     onChange={(value) => setFormValues(v => ({ ...v, [f.key]: value }))}
                   />
@@ -2772,6 +2901,7 @@ export const ALL_TABS: { key: string; label: string }[] = [
   { key: "affiliate-portal", label: "Affiliate Portal" },
   { key: "supplier-contact", label: "Supplier Contact" },
   { key: "agent-contact", label: "Agent Contact" },
+  { key: "help-centre-page", label: "Help Centre" },
   ...TABS.map((t) => ({ key: t.key, label: t.label })),
   ...CONTENT_BLOCK_TABS.map((t) => ({ key: t.key, label: t.label })),
   FOOTER_TAB,
@@ -2818,7 +2948,7 @@ export const CMS_DASHBOARD_GROUPS: CmsDashboardGroup[] = [
     key: "content",
     label: "Content & Pages",
     description: "Standalone pages (About Us, Contact Us, legal pages, Travel Advice, and one-off pages), plus testimonials and FAQs.",
-    tabs: ["cms-pages", "about", "contact", "terms", "privacy-policy", "partner-terms", "partner-privacy", "supplier-terms", "supplier-privacy", "cookie-policy", "travel-advice", "customer-reviews", "help-centre"],
+    tabs: ["cms-pages", "about", "contact", "terms", "privacy-policy", "partner-terms", "partner-privacy", "supplier-terms", "supplier-privacy", "cookie-policy", "travel-advice", "help-centre-page", "customer-reviews", "help-centre"],
   },
   {
     key: "portals",

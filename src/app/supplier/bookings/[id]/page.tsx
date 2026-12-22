@@ -751,11 +751,8 @@ export default function SupplierBookingDetailPage() {
         <div className="rounded-xl border border-dash-border bg-white p-5 shadow-sm">
           <div className="mb-4 flex items-center gap-2">
             <span className="text-emerald-600 font-black text-lg">$</span>
-            <h2 className="font-black text-dash-text">Supplier Gross Amount</h2>
+            <h2 className="font-black text-dash-text">Supplier Payments</h2>
           </div>
-          <InfoRow label="Supplier Gross Amount" value={money(booking.supplier_payment_summary?.gross_amount ?? 0, booking.supplier_payment_summary?.currency ?? booking.currency)} />
-          <InfoRow label="Commission to Tourvaa" value={booking.supplier_payment_summary ? `${booking.supplier_payment_summary.commission_percentage}%` : "-"} />
-          <InfoRow label="Commission Amount" value={money(booking.supplier_payment_summary?.commission_amount ?? 0, booking.supplier_payment_summary?.currency ?? booking.currency)} />
           <InfoRow label="Supplier Net Payable" value={money(booking.supplier_payment_summary?.net_payable ?? 0, booking.supplier_payment_summary?.currency ?? booking.currency)} />
           <InfoRow label="Supplier Payment Status" value={booking.supplier_payment_summary?.payment_status.replace(/_/g, " ") ?? "pending"} />
           <InfoRow label="Supplier Payment Date" value={dateStr(booking.supplier_payment_summary?.payment_date)} />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { LuSquarePen as Edit, LuMail as Mail, LuPlus as Plus, LuTrash2 as Trash2, LuX as X, LuEye as Eye, LuEyeOff as EyeOff } from "react-icons/lu";
 
@@ -76,6 +76,8 @@ export default function UsersPage() {
   const { setTotal, setTotalPages } = pagination;
   const toast = useToast();
   const { confirm, dialog } = useConfirm();
+  const deleteInProgress = useRef(false);
+  const [deleting, setDeleting] = useState(false);
   const canLoadProtectedData = Boolean(dashboard);
   const {
     users,
@@ -257,9 +259,19 @@ export default function UsersPage() {
   };
 
   const handleDelete = async (user: User) => {
-    const ok = await confirm({ title: "Delete user", message: `Are you sure you want to delete ${user.name}?`, confirmLabel: "Delete", danger: true });
-    if (!ok) return;
-    await deleteUser(user.id);
+    if (deleteInProgress.current) return;
+    deleteInProgress.current = true;
+    setDeleting(true);
+    try {
+      const ok = await confirm({ title: "Delete user", message: `Are you sure you want to delete ${user.name}?`, confirmLabel: "Delete", danger: true });
+      if (!ok) return;
+      const result = await deleteUser(user.id);
+      if (result.success) toast.success("User deleted successfully.");
+      else toast.error(getApiErrorMessage(result.error));
+    } finally {
+      deleteInProgress.current = false;
+      setDeleting(false);
+    }
   };
 
   const columns: DataTableColumn<User>[] = [
@@ -471,9 +483,10 @@ export default function UsersPage() {
                   <button
                     type="button"
                     onClick={() => handleDelete(user)}
+                    disabled={deleting}
                     aria-label={`Delete ${user.name}`}
                     title={`Delete ${user.name}`}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-dash-border text-dash-muted transition-colors hover:bg-red-50 hover:text-red-600"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-dash-border text-dash-muted transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
                   >
                     <Trash2 size={15} />
                   </button>

@@ -66,7 +66,7 @@ export default function CommissionsPage() {
 
       <div className="mt-8 rounded-xl border border-dash-border bg-white p-6 shadow-sm">
         <h2 className="mb-2 font-bold text-dash-text">Commission Structure</h2>
-        <p className="text-sm text-dash-muted">Your commission rate is set by Tourvaa and applied to each qualifying booking made through your referral links. Commissions are reviewed and approved by the admin team before payout.</p>
+        <p className="text-sm text-dash-muted">Commissions are payable only on eligible bookings made directly through Tourvaa for products listed as Tourvaa products. Bookings made through third-party platforms, including Viator, are not eligible, even if the same or similar experience is listed on Tourvaa.</p>
         <div className="mt-5 flex flex-wrap gap-3">
           <Link href="/affiliate/conversions" className="inline-flex items-center gap-2 rounded-xl border border-dash-border px-4 py-2.5 text-sm font-bold text-dash-body hover:bg-dash-bg-muted">
             View Conversions <ArrowRight size={14} />

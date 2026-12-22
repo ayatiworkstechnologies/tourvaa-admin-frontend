@@ -1,15 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { LuSquarePen as Edit, LuPlus as Plus, LuPower as Power } from "react-icons/lu";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { LuSquarePen as Edit, LuPlus as Plus, LuPower as Power, LuTrash2 as Trash } from "react-icons/lu";
 
 import ActionModal from "@/components/operations/ActionModal";
 import StatusBadge from "@/components/operations/StatusBadge";
 import ModuleWrapper from "@/components/common/ModuleWrapper";
 import DataTable, { DataTableColumn } from "@/components/ui/DataTable";
-import { CmsRecord, createCms, listCms, updateCms, updateCmsStatus } from "@/lib/api/services/cmsService";
+import { CmsRecord, createCms, deleteCms, listCms, updateCms, updateCmsStatus } from "@/lib/api/services/cmsService";
 import { useAuthContext } from "@/providers/AuthProvider";
 import { useToast } from "@/hooks/useToast";
+import { useConfirm } from "@/hooks/useConfirm";
+import { getApiErrorMessage } from "@/lib/utils/errorHandler";
 
 export type CmsField = {
   name: string;
@@ -27,6 +29,7 @@ type Props = {
   fields: CmsField[];
   columns: DataTableColumn<CmsRecord>[];
   topContent?: React.ReactNode;
+  deletion?: { label: string; nameField: string };
 };
 
 export default function CmsCrudPage({
@@ -38,9 +41,14 @@ export default function CmsCrudPage({
   fields,
   columns,
   topContent,
+  deletion,
 }: Props) {
   const toast = useToast();
-  const { hasPermission } = useAuthContext();
+  const { hasPermission, user } = useAuthContext();
+  const { confirm, dialog } = useConfirm();
+  const deleteLock = useRef(false);
+  const [deleting, setDeleting] = useState(false);
+  const canDelete = deletion && user?.role.slug === "super-admin";
   const [rows, setRows] = useState<CmsRecord[]>([]);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -86,6 +94,25 @@ export default function CmsCrudPage({
       toast.error("Could not save.");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const remove = async (row: CmsRecord) => {
+    if (!deletion || !canDelete || deleteLock.current) return;
+    deleteLock.current = true;
+    setDeleting(true);
+    try {
+      const name = String(row[deletion.nameField] || row.id);
+      if (!await confirm({ title: `Delete ${deletion.label.toLowerCase()}?`, message: `Delete “${name}”? This action cannot be undone.`, confirmLabel: "Delete", danger: true })) return;
+      await deleteCms(endpoint, row.id);
+      toast.success(`${deletion.label} deleted successfully.`);
+      if (rows.length === 1 && page > 1) setPage(page - 1);
+      else await fetchRows();
+    } catch (error) {
+      toast.error(getApiErrorMessage(error));
+    } finally {
+      deleteLock.current = false;
+      setDeleting(false);
     }
   };
 
@@ -165,10 +192,18 @@ export default function CmsCrudPage({
                   <Power size={15} />
                 </button>
               )}
+              {canDelete && (
+                <button type="button" onClick={() => void remove(row)} disabled={deleting}
+                  aria-label={`Delete ${String(row[deletion.nameField] || row.id)}`} title="Delete"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 disabled:opacity-50">
+                  <Trash size={15} />
+                </button>
+              )}
             </div>
           )}
         />
       </div>
+      {dialog}
       <ActionModal
         open={open}
         title={editing ? `Edit ${title}` : `Add ${title}`}

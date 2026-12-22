@@ -6,7 +6,7 @@ import { use } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LuArrowLeft as ArrowLeft, LuCalendarCheck as CalendarCheck, LuClock as Clock, LuCreditCard as CreditCard, LuDownload as Download, LuFileText as FileText, LuLoaderCircle as Loader2, LuRefreshCw as RefreshCw, LuUser as User, LuCircleX as XCircle } from "react-icons/lu";
 import api from "@/lib/api/client";
-import { agentBookingStatusLabel, BOOKING_AWAITING_CONFIRMATION_LABEL, BOOKING_AWAITING_CONFIRMATION_MESSAGE, BOOKING_PAYMENT_REQUIRED_MESSAGE } from "@/lib/constants/bookingStatus";
+import { agentBookingDecisionLabel, agentBookingStatusLabel, BOOKING_AWAITING_CONFIRMATION_LABEL, BOOKING_AWAITING_CONFIRMATION_MESSAGE, BOOKING_PAYMENT_REQUIRED_MESSAGE } from "@/lib/constants/bookingStatus";
 import { downloadInvoicePdf, invoiceActionError } from "@/lib/api/services/invoiceService";
 import BookingPaymentModal from "@/components/bookings/BookingPaymentModal";
 import { AgentPageHeader, AgentPageShell } from "@/components/agent/AgentPage";
@@ -62,6 +62,7 @@ type Booking = {
   total_travellers?: number;
   payment_type?: "partial" | "full";
   agent_payment_method?: string | null;
+  balance_due_date?: string | null;
   agent_payment_summary?: {
     transaction_type: "Full Payment" | "Booking Reserved";
     is_reserved: boolean;
@@ -88,7 +89,7 @@ type Booking = {
   created_at?: string;
   travellers?: Traveller[];
   payments?: PaymentReference[];
-  status_history?: Array<{ id: number; old_status?: string | null; new_status: string; change_source?: string; reason?: string | null; created_at?: string }>;
+  status_history?: Array<{ id: number; new_status: string; created_at?: string }>;
   price_breakdown?: {
     base_amount?: string | number;
     optional_activity_amount?: string | number;
@@ -119,6 +120,16 @@ function dateText(value?: string | null) {
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return value;
   return d.toLocaleDateString("en-US", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+function bookingDetailDate(value?: string | null) {
+  if (!value) return "-";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString("en-GB", {
+    day: "numeric", month: "short", year: "numeric",
+    timeZone: /^\d{4}-\d{2}-\d{2}$/.test(value) ? "UTC" : undefined,
+  });
 }
 
 function statusClass(status?: string) {
@@ -351,8 +362,9 @@ export default function AgentBookingDetailPage({ params }: { params: Promise<{ i
   const pendingAmount = Number(booking.amount_pending ?? 0);
   const authorizedAmount = Number(booking.authorized_amount ?? 0);
   const payableAmount = Math.max(0, pendingAmount - authorizedAmount);
-  const bookingDisplayStatus = agentBookingStatusLabel(booking.booking_status, booking.cancellation_source);
-  const isBookingRequestReceived = bookingDisplayStatus === BOOKING_AWAITING_CONFIRMATION_LABEL;
+  const lifecycleLabel = agentBookingStatusLabel(booking.booking_status, booking.cancellation_source);
+  const bookingDisplayStatus = agentBookingDecisionLabel(booking.booking_status) ?? lifecycleLabel;
+  const isBookingRequestReceived = lifecycleLabel === BOOKING_AWAITING_CONFIRMATION_LABEL;
   const canRequestCancellation = Number(booking.amount_paid ?? 0) > 0 && !["cancelled", "completed", "refunded", "declined", "cancellation_requested"].includes(booking.booking_status);
   const canRemoveUnpaidBooking = Number(booking.amount_paid ?? 0) <= 0
     && booking.booking_status === "pending_payment"
@@ -465,7 +477,7 @@ export default function AgentBookingDetailPage({ params }: { params: Promise<{ i
                 <InfoRow label="Agent Price After Commission" value={money(booking.agent_payment_summary.agent_price_after_commission, booking.agent_payment_summary.currency)} />
                 <InfoRow label="Agent Commission Amount" value={money(booking.agent_payment_summary.commission_amount, booking.agent_payment_summary.commission_currency)} />
                 <InfoRow label="Invoice Status" value={<Pill status={booking.agent_payment_summary.invoice_status}>{booking.agent_payment_summary.invoice_status.replaceAll("_", " ")}</Pill>} />
-                <InfoRow label="Payment Due Date" value={dateText(booking.agent_payment_summary.payment_due_date)} />
+                <InfoRow label="Payment Due Date" value={bookingDetailDate(booking.agent_payment_summary.payment_due_date ?? booking.balance_due_date)} />
                 <InfoRow label="Amount Paid by Agent" value={money(booking.agent_payment_summary.amount_paid, booking.agent_payment_summary.currency)} />
               </> : <>
                 <InfoRow label="Total Booking Amount" value={money(booking.agent_payment_summary.total_booking_amount, booking.agent_payment_summary.currency)} />
@@ -530,10 +542,9 @@ export default function AgentBookingDetailPage({ params }: { params: Promise<{ i
                 <div className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-indigo-500 ring-4 ring-indigo-100" />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-black capitalize text-dash-text">{entry.new_status.replaceAll("_", " ")}</p>
-                    <p className="text-xs text-dash-muted">{dateText(entry.created_at)}</p>
+                    <p className="text-sm font-black capitalize text-dash-text">{agentBookingDecisionLabel(entry.new_status) ?? entry.new_status.replaceAll("_", " ")}</p>
+                    <p className="text-xs text-dash-muted">{bookingDetailDate(entry.created_at)}</p>
                   </div>
-                  <p className="mt-1 text-xs capitalize text-dash-muted">Updated by {entry.change_source?.replaceAll("_", " ") || "system"}{entry.reason ? ` · ${entry.reason}` : ""}</p>
                 </div>
               </div>
             ))}

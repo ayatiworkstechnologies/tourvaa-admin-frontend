@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { LuHandCoins as HandCoins, LuCoins as Coins, LuLayoutDashboard as LayoutDashboard, LuLifeBuoy as LifeBuoy, LuLink2 as Link2, LuMousePointerClick as MousePointerClick, LuTrendingUp as TrendingUp, LuUser as User, LuUsers as Users, LuWallet as Wallet } from "react-icons/lu";
+import { LuHandCoins as HandCoins, LuCoins as Coins, LuLayoutDashboard as LayoutDashboard, LuLifeBuoy as LifeBuoy, LuLink2 as Link2, LuMousePointerClick as MousePointerClick, LuTrendingUp as TrendingUp, LuUser as User, LuUsers as Users } from "react-icons/lu";
 import { useAuthContext } from "@/providers/AuthProvider";
 import { getDashboardPath } from "@/lib/utils/dashboardPath";
 import Sidebar from "@/components/layout/Sidebar";
@@ -21,7 +21,6 @@ const NAV = [
   { href: "/affiliate/clicks", icon: MousePointerClick, label: "Clicks", section: "Promote" },
   { href: "/affiliate/conversions", icon: TrendingUp, label: "Conversions", section: "Promote" },
   { href: "/affiliate/commissions", icon: Coins, label: "Commissions", section: "Earnings" },
-  { href: "/affiliate/wallet", icon: Wallet, label: "Wallet", section: "Earnings" },
   { href: "/affiliate/payouts", icon: HandCoins, label: "Payouts", section: "Earnings" },
   { href: "/affiliate/messages", icon: LifeBuoy, label: "Messages", placement: "bottom" as const },
   { href: "/affiliate/profile", icon: User, label: "My Profile", placement: "bottom" as const },

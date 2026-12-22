@@ -44,15 +44,19 @@ export default function LegalPageLayout({
   intro,
   sections,
   lastUpdated = "September 2026",
-  showMetadata = true,
+  policyVersion = "2.4",
+  showStandard = true,
+  helpCentre,
 }: {
   eyebrow?: string;
   title: string;
   subtitle: string;
   intro?: ReactNode;
   sections: LegalSection[];
-  lastUpdated?: string;
-  showMetadata?: boolean;
+  lastUpdated?: string | null;
+  policyVersion?: string | null;
+  showStandard?: boolean;
+  helpCentre?: { search: ReactNode; support: ReactNode };
 }) {
   const { isLoggedIn, user } = useAuthContext();
   const [activeId, setActiveId] = useState(sections[0]?.id ?? "");
@@ -198,7 +202,7 @@ export default function LegalPageLayout({
                 Back to Dashboard
               </Link>
             ) : (
-              <span className="text-slate-400">Legal &amp; Trust</span>
+              <span className="text-slate-400">{helpCentre ? "Support" : "Legal & Trust"}</span>
             )}
             <span>/</span>
             <span className="text-pub-secondary font-bold">{title}</span>
@@ -207,7 +211,7 @@ export default function LegalPageLayout({
           <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6">
             <div className="max-w-3xl">
               <div className="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-sky-50/80 px-3 py-1 text-xs font-bold text-sky-700">
-                <ShieldCheck size={14} className="text-sky-600" />
+                {helpCentre ? <BookOpen size={14} className="text-sky-600" /> : <ShieldCheck size={14} className="text-sky-600" />}
                 <span>{eyebrow}</span>
               </div>
               <h1 className="mt-3 text-3xl sm:text-4xl lg:text-[42px] font-black tracking-tight text-slate-950 font-heading leading-tight">
@@ -218,24 +222,26 @@ export default function LegalPageLayout({
               </p>
 
               {/* Metadata Badges */}
-              {showMetadata && <div className="mt-5 flex flex-wrap items-center gap-3 text-xs text-slate-500">
-                <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">
+              {(lastUpdated || policyVersion) && <div className="mt-5 flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                {lastUpdated && <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">
                   <FileText size={13} className="text-slate-500" />
                   <span>Last Updated: {lastUpdated}</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-700 border border-emerald-100">
+                </span>}
+                {policyVersion && <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-700 border border-emerald-100">
                   <Check size={13} className="text-emerald-600" />
-                  <span>Version 2.4 (Active)</span>
-                </span>
+                  <span>Version {policyVersion} (Active)</span>
+                </span>}
+                {showStandard && <>
                 <span className="text-slate-400 hidden sm:inline">•</span>
                 <span className="text-slate-500 hidden sm:inline">
                   Globally Enforced Standard
                 </span>
+                </>}
               </div>}
             </div>
 
             {/* Action Bar (Print / Copy) */}
-            <div className="flex items-center gap-2.5 self-start lg:self-end">
+            {helpCentre ? helpCentre.search : <div className="flex items-center gap-2.5 self-start lg:self-end">
               <button
                 type="button"
                 onClick={handlePrint}
@@ -261,7 +267,7 @@ export default function LegalPageLayout({
                   </>
                 )}
               </button>
-            </div>
+            </div>}
           </div>
         </div>
       </section>
@@ -269,6 +275,19 @@ export default function LegalPageLayout({
       {/* Main Content Grid */}
       <div className="mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8 pt-8 sm:pt-10">
         <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-8 items-start">
+          {helpCentre && (
+            <label className="grid gap-2 text-sm font-semibold text-slate-700 lg:hidden">
+              Contents
+              <select
+                value=""
+                onChange={(event) => handleTocClick(event.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-white p-3"
+              >
+                <option value="" disabled>Jump to a section</option>
+                {sections.map((section) => <option key={section.id} value={section.id}>{section.label}</option>)}
+              </select>
+            </label>
+          )}
           {/* Table of Contents Sticky Sidebar */}
           <aside className="hidden lg:block sticky top-20 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -279,7 +298,7 @@ export default function LegalPageLayout({
                 </span>
               </div>
               <span className="text-[11px] font-semibold text-slate-400">
-                {sections.length} Clauses
+                {sections.length} {helpCentre ? "Sections" : "Clauses"}
               </span>
             </div>
 
@@ -291,7 +310,7 @@ export default function LegalPageLayout({
               />
               <input
                 type="text"
-                placeholder="Filter clauses..."
+                placeholder={helpCentre ? "Filter sections..." : "Filter clauses..."}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-1.5 pl-8 pr-3 text-xs outline-none focus:border-sky-500 focus:bg-white transition"
@@ -332,7 +351,7 @@ export default function LegalPageLayout({
 
               {filteredSections.length === 0 && (
                 <p className="py-3 text-center text-xs text-slate-400">
-                  No matching clauses found.
+                  {helpCentre ? "No matching sections found." : "No matching clauses found."}
                 </p>
               )}
             </nav>
@@ -388,7 +407,7 @@ export default function LegalPageLayout({
             })}
 
             {/* Bottom Support Callout */}
-            <div className="rounded-2xl border border-slate-200 bg-gradient-to-r from-slate-900 to-[#0B1F3A] p-6 sm:p-8 text-white shadow-md">
+            {helpCentre ? helpCentre.support : <div className="rounded-2xl border border-slate-200 bg-gradient-to-r from-slate-900 to-[#0B1F3A] p-6 sm:p-8 text-white shadow-md">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5">
                 <div>
                   <h3 className="text-lg font-bold text-white">
@@ -409,7 +428,7 @@ export default function LegalPageLayout({
                   </Link>
                 </div>
               </div>
-            </div>
+            </div>}
           </div>
         </div>
       </div>

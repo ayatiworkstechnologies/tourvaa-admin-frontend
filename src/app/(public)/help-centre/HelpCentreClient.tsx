@@ -2,6 +2,11 @@
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
+import LegalPageLayout from "@/components/public/LegalPageLayout";
+import LegalBody from "@/components/public/LegalBody";
+import { useContentBlock } from "@/hooks/useContentBlock";
+import { useCmsRichTextDraftPreview } from "@/hooks/useLegalDraftPreview";
+import type { LegalClause } from "@/lib/cms/legalBody";
 import {
   LuSearch as Search,
   LuChevronDown as ChevronDown,
@@ -479,9 +484,20 @@ const HELP_CATEGORIES: Category[] = [
   },
 ];
 
+const DEFAULT_HEADER = {
+  title: "Tourvaa Customer Support Help Centre",
+  subtitle: "Welcome to the Tourvaa Help Centre - everything you need to plan, book, and enjoy your adventure.",
+};
+
 export default function HelpCentreClient() {
+  const publishedHeader = useContentBlock("help_centre_page_hero", DEFAULT_HEADER);
+  const publishedSections = useContentBlock<{ items?: LegalClause[] }>("help_centre_page_sections", {});
+  const draft = useCmsRichTextDraftPreview("help-centre");
+  const header = draft?.header ?? publishedHeader;
+  const sections = draft?.items ?? publishedSections.items ?? [];
   const [activeCategoryId, setActiveCategoryId] = useState<string>("about");
-  const [openArticleId, setOpenArticleId] = useState<string>("what-is-tourvaa");
+  const [selectedArticleId, setSelectedArticleId] = useState<string>();
+  const openArticleId = selectedArticleId ?? (sections.length ? "" : "what-is-tourvaa");
   const [searchQuery, setSearchQuery] = useState<string>("");
 
   const activeCategory =
@@ -508,204 +524,171 @@ export default function HelpCentreClient() {
     return results;
   }, [searchQuery, activeCategory]);
 
-  const toggleArticle = (id: string) => {
-    setOpenArticleId((prev) => (prev === id ? "" : id));
-  };
+  const articleSearch = (
+    <div className="relative w-full max-w-sm self-end">
+      <Search
+        size={16}
+        className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+      />
+      <input
+        type="search"
+        aria-label="Search help articles"
+        value={searchQuery}
+        onChange={(event) => setSearchQuery(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") document.getElementById("help-articles")?.scrollIntoView?.();
+        }}
+        placeholder="Search help articles or questions..."
+        className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-16 py-2.5 text-xs sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:border-sky-600 focus:outline-none focus:ring-1 focus:ring-sky-600 transition shadow-2xs"
+      />
+      {searchQuery && (
+        <button
+          type="button"
+          onClick={() => setSearchQuery("")}
+          className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 hover:text-slate-600"
+        >
+          Clear
+        </button>
+      )}
+    </div>
+  );
 
-  return (
-    <main className="min-h-screen bg-[#FAFAFB] text-slate-900 pb-24">
-      {/* ── 1. Page Header ── */}
-      <div className="mx-auto max-w-[1380px] px-5 sm:px-8 pt-8 sm:pt-12 pb-6">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-          <div>
-            <h1 className="text-2xl sm:text-3xl lg:text-[34px] font-bold tracking-tight text-slate-950">
-              Tourvaa Customer Support Help Centre
-            </h1>
-            <p className="mt-2 text-xs sm:text-sm text-slate-500 font-normal">
-              Welcome to the Tourvaa Help Centre - everything you need to plan, book, and enjoy your adventure.
-            </p>
-          </div>
+  const helpArticles = (
+    <>
+      <label className="block text-sm font-semibold text-slate-700">
+        Article category
+        <select
+          value={activeCategoryId}
+          onChange={(event) => {
+            setActiveCategoryId(event.target.value);
+            setSearchQuery("");
+            const category = HELP_CATEGORIES.find(({ id }) => id === event.target.value);
+            setSelectedArticleId(sections.length ? "" : category?.articles[0]?.id ?? "");
+          }}
+          className="mt-2 block w-full max-w-sm rounded-xl border border-slate-200 bg-white p-2.5"
+        >
+          {HELP_CATEGORIES.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+        </select>
+      </label>
+      <p className="text-sm text-slate-600" aria-live="polite">
+        {searchQuery
+          ? `Showing search results for "${searchQuery}" (${filteredArticles.length} found)`
+          : activeCategory.description}
+      </p>
+      {filteredArticles.length > 0 ? (
+        <div className="divide-y divide-slate-100">
+          {filteredArticles.map((article) => {
+            const isOpen = openArticleId === article.id;
 
-          {/* Quick Search */}
-          <div className="relative max-w-sm w-full">
-            <Search
-              size={16}
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
-            />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search help articles or questions..."
-              className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-xs sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:border-sky-600 focus:outline-none focus:ring-1 focus:ring-sky-600 transition shadow-2xs"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 hover:text-slate-600"
+            return (
+              <div
+                key={article.id}
+                className={`transition-all duration-200 ${
+                  isOpen ? "py-4" : "py-3.5"
+                }`}
               >
-                Clear
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* ── 2. Two-Column Help Center Body ── */}
-      <div className="mx-auto max-w-[1380px] px-5 sm:px-8 pt-4">
-        <div className="grid grid-cols-1 lg:grid-cols-[270px_1fr] gap-8 sm:gap-10 items-start">
-          {/* ── Left Sidebar: TABLE OF CONTENTS ── */}
-          <aside className="rounded-[18px] border border-slate-200/80 bg-white p-4 shadow-2xs lg:sticky lg:top-24">
-            <h3 className="px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Table of Contents
-            </h3>
-
-            <nav className="mt-1 flex flex-col space-y-0.5 max-h-[75vh] overflow-y-auto pr-1 scrollbar-thin">
-              {HELP_CATEGORIES.map((cat) => {
-                const isActive = cat.id === activeCategoryId && !searchQuery;
-
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveCategoryId(cat.id);
-                      setSearchQuery("");
-                      if (cat.articles.length > 0) {
-                        setOpenArticleId(cat.articles[0].id);
-                      }
-                    }}
-                    className={`flex items-center text-left rounded-lg px-3 py-2.5 text-xs transition-all ${
-                      isActive
-                        ? "bg-[#EAF5FC] text-[#0284C7] font-bold shadow-2xs"
-                        : "text-slate-600 font-medium hover:bg-slate-50 hover:text-slate-950"
-                    }`}
-                  >
-                    <span className="w-6 shrink-0 text-left font-medium opacity-80">
-                      {cat.number}
-                    </span>
-                    <span className="truncate">
-                      {cat.name}
-                    </span>
-                  </button>
-                );
-              })}
-            </nav>
-          </aside>
-
-          {/* ── Right Content Area: Articles in Category ── */}
-          <section className="space-y-4">
-            {/* Top helper note above card */}
-            <p className="text-xs sm:text-sm text-slate-600 font-medium">
-              {searchQuery
-                ? `Showing search results for "${searchQuery}" (${filteredArticles.length} found)`
-                : activeCategory.description}
-            </p>
-
-            {/* Articles Box */}
-            <div className="rounded-[22px] border border-slate-200/90 bg-white p-6 sm:p-9 shadow-2xs">
-              <h2 className="text-xl sm:text-2xl font-black text-slate-950 tracking-tight mb-6">
-                Articles in this category
-              </h2>
-
-              {filteredArticles.length > 0 ? (
-                <div className="divide-y divide-slate-100">
-                  {filteredArticles.map((article) => {
-                    const isOpen = openArticleId === article.id;
-
-                    return (
-                      <div
-                        key={article.id}
-                        className={`transition-all duration-200 ${
-                          isOpen ? "py-4" : "py-3.5"
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => toggleArticle(article.id)}
-                          className="w-full flex items-center justify-between text-left gap-4 group cursor-pointer"
-                        >
-                          <span
-                            className={`text-sm sm:text-base font-bold transition-colors ${
-                              isOpen
-                                ? "text-slate-950"
-                                : "text-slate-800 group-hover:text-sky-700"
-                            }`}
-                          >
-                            {article.title}
-                          </span>
-
-                          <span className="text-slate-400 group-hover:text-slate-600 shrink-0">
-                            {isOpen ? (
-                              <ChevronUp size={18} className="text-slate-900" strokeWidth={2} />
-                            ) : (
-                              <ChevronDown size={18} strokeWidth={2} />
-                            )}
-                          </span>
-                        </button>
-
-                        {isOpen && (
-                          <div className="mt-4 pt-3 border-t border-slate-100/80 text-slate-700 animate-in fade-in duration-200">
-                            {article.content}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="py-12 text-center">
-                  <HelpCircle size={36} className="mx-auto text-slate-300" />
-                  <h3 className="mt-3 text-base font-bold text-slate-800">
-                    No articles found matching &ldquo;{searchQuery}&rdquo;
-                  </h3>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Try searching for another keyword or select a category from the Table of Contents.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery("")}
-                    className="mt-4 rounded-full bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
-                  >
-                    Reset search
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Bottom Still Need Help Card */}
-            <div className="mt-8 rounded-[20px] border border-slate-200/80 bg-slate-100/60 p-6 sm:p-7 flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div>
-                <h4 className="text-sm font-bold text-slate-900">
-                  Can&apos;t find what you&apos;re looking for?
-                </h4>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Our customer care specialists are available 24/7 to assist you.
-                </p>
-              </div>
-              <div className="flex items-center gap-3 shrink-0">
                 <button
                   type="button"
-                  onClick={() => window.dispatchEvent(new CustomEvent("tourvaa:open-chat"))}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#0A1128] hover:bg-slate-850 text-white text-xs font-bold px-5 py-2.5 shadow-xs transition"
+                  aria-expanded={isOpen}
+                  onClick={() => setSelectedArticleId(isOpen ? "" : article.id)}
+                  className="w-full flex items-center justify-between text-left gap-4 group cursor-pointer"
                 >
-                  <MessageCircle size={14} />
-                  <span>Start Live Chat</span>
+                  <span
+                    className={`text-sm sm:text-base font-bold transition-colors ${
+                      isOpen
+                        ? "text-slate-950"
+                        : "text-slate-800 group-hover:text-sky-700"
+                    }`}
+                  >
+                    {article.title}
+                  </span>
+
+                  <span className="text-slate-400 group-hover:text-slate-600 shrink-0">
+                    {isOpen ? (
+                      <ChevronUp size={18} className="text-slate-900" strokeWidth={2} />
+                    ) : (
+                      <ChevronDown size={18} strokeWidth={2} />
+                    )}
+                  </span>
                 </button>
-                <Link
-                  href="/contact"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold px-5 py-2.5 shadow-2xs transition"
-                >
-                  <span>Contact Us</span>
-                  <ArrowRight size={13} />
-                </Link>
+
+                {isOpen && (
+                  <div className="mt-4 pt-3 border-t border-slate-100/80 text-slate-700 animate-in fade-in duration-200">
+                    {article.content}
+                  </div>
+                )}
               </div>
-            </div>
-          </section>
+            );
+          })}
         </div>
+      ) : (
+        <div className="py-12 text-center">
+          <HelpCircle size={36} className="mx-auto text-slate-300" />
+          <h3 className="mt-3 text-base font-bold text-slate-800">
+            No articles found matching &ldquo;{searchQuery}&rdquo;
+          </h3>
+          <p className="mt-1 text-xs text-slate-500">
+            Try searching for another keyword or select a category.
+          </p>
+          <button
+            type="button"
+            onClick={() => setSearchQuery("")}
+            className="mt-4 rounded-full bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
+          >
+            Reset search
+          </button>
+        </div>
+      )}
+    </>
+  );
+
+  const support = (
+    <div className="rounded-2xl border border-slate-200/80 bg-slate-100/60 p-6 sm:p-7 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div>
+        <h4 className="text-sm font-bold text-slate-900">
+          Can&apos;t find what you&apos;re looking for?
+        </h4>
+        <p className="mt-0.5 text-xs text-slate-500">
+          Our customer care specialists are available 24/7 to assist you.
+        </p>
       </div>
-    </main>
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new CustomEvent("tourvaa:open-chat"))}
+          className="inline-flex items-center gap-1.5 rounded-full bg-[#0A1128] hover:bg-slate-850 text-white text-xs font-bold px-5 py-2.5 shadow-xs transition"
+        >
+          <MessageCircle size={14} />
+          <span>Start Live Chat</span>
+        </button>
+        <Link
+          href="/contact"
+          className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold px-5 py-2.5 shadow-2xs transition"
+        >
+          <span>Contact Us</span>
+          <ArrowRight size={13} />
+        </Link>
+      </div>
+    </div>
+  );
+
+  return (
+    <LegalPageLayout
+      eyebrow="Customer Support"
+      title={header.title || DEFAULT_HEADER.title}
+      subtitle={header.subtitle || DEFAULT_HEADER.subtitle}
+      lastUpdated={null}
+      policyVersion={null}
+      helpCentre={{ search: articleSearch, support }}
+      sections={[
+        ...sections.map(({ title, body }, index) => ({
+          id: `help-section-${index + 1}`,
+          number: index + 1,
+          label: title || `Section ${index + 1}`,
+          body: <div className="break-words"><LegalBody value={body ?? ""} /></div>,
+        })),
+        { id: "help-articles", number: sections.length + 1, label: "Help articles", body: helpArticles },
+      ]}
+    />
   );
 }
-

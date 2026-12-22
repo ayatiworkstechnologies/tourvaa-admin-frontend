@@ -54,6 +54,7 @@ import publicApi from "@/lib/api/publicClient";
 import { mediaUrl } from "@/lib/utils/mediaUrl";
 import { publicTourUrl } from "@/lib/utils/tourUrl";
 import { validTravelDate } from "@/lib/utils/tourSearchParams";
+import { getCheckoutFareDisplay } from "@/lib/tours/checkoutFareDisplay";
 import Loader from "@/components/ui/Loader";
 import { getApiErrorMessage } from "@/lib/utils/errorHandler";
 import { combinePhone } from "@/lib/utils/validators";
@@ -89,6 +90,7 @@ type PriceEstimate = {
   accommodation_amount: string;
   discount_amount: string;
   supplier_offer_discount_amount?: string;
+  group_discount_amount?: string;
   automatic_discount_amount?: string;
   manual_promo_discount_amount?: string;
   automatic_discount_funded_by?: string | null;
@@ -1247,6 +1249,9 @@ export default function DynamicTourBookingPage() {
   // Deposit-today / balance-later split shown only for the customer "Secure
   // with a Deposit" option. Agent Reserve Now is an invoice/pay-later flow.
   const estimateTotal = priceEstimate ? Number(priceEstimate.final_amount) : NaN;
+  const fareDisplay = priceEstimate
+    ? getCheckoutFareDisplay(priceEstimate, promoApplied, tour?.tourvaa_discount_percentage)
+    : null;
   const selectedAddOnLines = priceEstimate
     ? [
         ...(priceEstimate.line_items?.extensions || []).map((item) => ({ ...item, category: "Extension" })),
@@ -1583,17 +1588,6 @@ export default function DynamicTourBookingPage() {
                   {tourTitle}
                 </h1>
 
-                <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-slate-600">
-                  <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
-                    <CheckCircle size={13} className="text-emerald-600" />
-                    Subject to confirmation
-                  </span>
-                  <span className="text-slate-300">•</span>
-                  <span className="inline-flex items-center gap-1 text-slate-600 font-medium">
-                    <ShieldCheck size={13} className="text-pub-secondary" />
-                    Supplier acceptance required
-                  </span>
-                </div>
               </div>
             </div>
 
@@ -2779,10 +2773,6 @@ export default function DynamicTourBookingPage() {
                   <Sparkles size={14} className="text-pub-primary" />
                   <span>Trip Summary</span>
                 </h3>
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                  <BadgeCheck size={12} />
-                  Subject to confirmation
-                </span>
               </div>
 
               {/* Tour Brief */}
@@ -2982,7 +2972,7 @@ export default function DynamicTourBookingPage() {
 
                 {priceLoading && !priceEstimate ? (
                   <div className="rounded-xl bg-slate-50"><Loader label="Calculating real-time rates..." compact /></div>
-                ) : priceEstimate ? (
+                ) : priceEstimate && fareDisplay ? (
                   <>
                     <div className="space-y-2 text-xs">
                       <div className="flex items-center justify-between text-slate-700">
@@ -2994,10 +2984,7 @@ export default function DynamicTourBookingPage() {
                           </p>
                         </div>
                         <span className="font-bold text-slate-900">
-                          {format(
-                            Number(priceEstimate.base_amount) + Number(priceEstimate.supplier_offer_discount_amount ?? 0),
-                            priceEstimate.currency,
-                          )}
+                          {format(fareDisplay.baseFare, priceEstimate.currency)}
                         </span>
                       </div>
 
@@ -3020,16 +3007,22 @@ export default function DynamicTourBookingPage() {
                         </div>
                       )}
 
-                      {Number(priceEstimate.supplier_offer_discount_amount ?? 0) > 0 && (
+                      {fareDisplay.supplierDiscount > 0 && (
                         <div className="flex items-center justify-between text-emerald-600 pt-1.5 border-t border-slate-100">
-                          <span className="font-medium flex items-center gap-1"><Tag size={12} /><span>Supplier offer</span></span>
-                          <span className="font-bold">- {format(Number(priceEstimate.supplier_offer_discount_amount), priceEstimate.currency)}</span>
+                          <span className="font-medium flex items-center gap-1"><Tag size={12} /><span>Offer</span></span>
+                          <span className="font-bold">- {format(fareDisplay.supplierDiscount, priceEstimate.currency)}</span>
                         </div>
                       )}
-                      {Number(priceEstimate.automatic_discount_amount ?? (!promoApplied ? priceEstimate.discount_amount : 0)) > 0 && (
+                      {fareDisplay.groupDiscount > 0 && (
                         <div className="flex items-center justify-between text-emerald-600 pt-1.5 border-t border-slate-100">
-                          <span className="font-medium flex items-center gap-1"><Tag size={12} /><span>Automatic Tourvaa offer</span></span>
-                          <span className="font-bold">- {format(Number(priceEstimate.automatic_discount_amount ?? priceEstimate.discount_amount), priceEstimate.currency)}</span>
+                          <span className="font-medium flex items-center gap-1"><Tag size={12} /><span>Group discount</span></span>
+                          <span className="font-bold">- {format(fareDisplay.groupDiscount, priceEstimate.currency)}</span>
+                        </div>
+                      )}
+                      {fareDisplay.automaticDiscount > 0 && (
+                        <div className="flex items-center justify-between text-emerald-600 pt-1.5 border-t border-slate-100">
+                          <span className="font-medium flex items-center gap-1"><Tag size={12} /><span>{fareDisplay.automaticLabel}</span></span>
+                          <span className="font-bold">- {format(fareDisplay.automaticDiscount, priceEstimate.currency)}</span>
                         </div>
                       )}
                       {promoValidated && Number(priceEstimate.manual_promo_discount_amount ?? 0) > 0 && (

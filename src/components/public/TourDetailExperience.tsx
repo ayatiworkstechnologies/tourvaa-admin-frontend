@@ -3784,11 +3784,11 @@ export default function TourDetailExperience({
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-slate-500 font-normal">
+                    {/* <p className="text-xs text-slate-500 font-normal">
                       {totalAmount > 0
                         ? `${format(displayedPerPersonPrice, pricingCurrency)} per traveller`
                         : "Select date & travellers"}
-                    </p>
+                    </p> */}
                   </div>
                   <strong className="text-2xl font-black text-slate-950">
                     {totalAmount > 0 ? format(totalAmount, pricingCurrency) : "-"}

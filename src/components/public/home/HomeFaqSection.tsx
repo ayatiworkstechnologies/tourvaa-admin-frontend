@@ -1,10 +1,12 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useId, useState } from "react";
 import { useSectionCopy, text } from "./useSectionCopy";
 import { LuChevronDown as ChevronDown } from "react-icons/lu";
 import { fetchHelpCentre } from "@/lib/api/publicClient";
 import { FAQS } from "./homeTypes";
+
+const INITIAL_VISIBLE_FAQS = 4;
 
 export interface FaqItem {
   question: string;
@@ -18,6 +20,8 @@ export interface HomeFaqSectionProps {
 export default function HomeFaqSection({ initialFaqs }: HomeFaqSectionProps) {
   const copy = useSectionCopy("faq_section");
   const [faqs, setFaqs] = useState<FaqItem[]>(initialFaqs || FAQS);
+  const [showAll, setShowAll] = useState(false);
+  const listId = useId();
   const [openIndex, setOpenIndex] = useState<number | null>(1); // Question 2 open by default as shown in mockup
 
   // Fast independent data loading
@@ -58,8 +62,8 @@ export default function HomeFaqSection({ initialFaqs }: HomeFaqSectionProps) {
             {text(copy.title, "Frequently Asked Questions")}
           </h2>
 
-          <div className="space-y-3.5">
-            {faqs.map((faq, index) => {
+          <div id={listId} className="space-y-3.5">
+            {(showAll ? faqs : faqs.slice(0, INITIAL_VISIBLE_FAQS)).map((faq, index) => {
               const isOpen = openIndex === index;
               return (
                 <div
@@ -105,6 +109,18 @@ export default function HomeFaqSection({ initialFaqs }: HomeFaqSectionProps) {
               );
             })}
           </div>
+          {faqs.length > INITIAL_VISIBLE_FAQS && (
+            <div className="mt-5 text-center">
+              <button type="button" aria-expanded={showAll} aria-controls={listId}
+                className="rounded-sm text-sm font-semibold text-pub-primary underline underline-offset-4 hover:text-pub-secondary focus-visible:outline-2 focus-visible:outline-offset-4"
+                onClick={() => {
+                  if (showAll && openIndex !== null && openIndex >= INITIAL_VISIBLE_FAQS) setOpenIndex(null);
+                  setShowAll(!showAll);
+                }}>
+                {showAll ? "Show fewer FAQs" : "View all FAQs"}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </section>

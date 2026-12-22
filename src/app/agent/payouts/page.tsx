@@ -83,7 +83,8 @@ export default function AgentPayoutsPage() {
 
   return (
     <AgentPageShell>
-      <AgentPageHeader title="Earnings" description="Commission earned from each tour booking." icon={Banknote} eyebrow="Agent Finance" />
+      <AgentPageHeader title="Earnings" description="Commissions are payable only on eligible bookings made directly through Tourvaa for products listed as Tourvaa products.
+Bookings made through third-party platforms, including Viator, are not eligible, even if the same or similar experience is listed on Tourvaa" icon={Banknote} eyebrow="Agent Finance" />
       <AgentSection className="mt-4" title="Tour earnings" description={`${total} booking${total === 1 ? "" : "s"} with commission`}>
         {error && <div className="m-4 flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-700"><span className="flex items-center gap-2"><AlertCircle size={16} />{error}</span><button type="button" onClick={() => void load()} className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs shadow-sm"><RefreshCw size={13} />Retry</button></div>}
         <DataTable ariaLabel="Tour earnings" columns={columns} rows={earnings} loading={loading} page={page} pageSize={limit} total={total} totalPages={Math.ceil(total / limit) || 1} onPageChange={setPage} emptyTitle="No earnings yet" emptyDescription="Commission earnings will appear here when you have tour bookings." />

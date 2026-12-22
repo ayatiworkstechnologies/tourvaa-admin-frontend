@@ -63,6 +63,14 @@ export function agentBookingStatusLabel(status?: string, cancellationSource?: st
   return bookingStatusLabel(status, "agent", cancellationSource);
 }
 
+export function agentBookingDecisionLabel(status: string): string | undefined {
+  switch (status.trim().toLowerCase()) {
+    case "pending_supplier_acceptance": return "Pending";
+    case "supplier_accepted": return "Accepted";
+    case "confirmed": return "Confirmed";
+  }
+}
+
 export const BOOKING_AWAITING_CONFIRMATION_MESSAGE = "Booking Request Received";
 
 export const BOOKING_PAYMENT_REQUIRED_MESSAGE =

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { IconType } from "react-icons";
 import {
@@ -12,6 +13,8 @@ import {
 import { useAuthContext } from "@/providers/AuthProvider";
 import LanguageCurrencySelector from "@/components/public/LanguageCurrencySelector";
 import NotificationInbox from "@/components/ui/NotificationInbox";
+import { mediaUrl } from "@/lib/utils/mediaUrl";
+import { usePublicSettings } from "@/providers/PublicSettingsProvider";
 import { useTravelStore } from "@/providers/TravelStoreProvider";
 import CustomerAvatar from "./CustomerAvatar";
 
@@ -26,8 +29,28 @@ type CustomerPortalHeaderProps = {
   showNotifications?: boolean;
 };
 
+const platformLogoPaths = new Set([
+  "/customer/dashboard",
+  "/customer/bookings",
+  "/customer/payments",
+  "/customer/wishlist",
+  "/customer/reviews",
+  "/customer/support",
+]);
+
+function PlatformLogo({ src }: { src: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return "Tourvaa";
+
+  // eslint-disable-next-line @next/next/no-img-element -- Use the same direct loading as the public header for admin-uploaded logos.
+  return <img src={src} alt="Tourvaa" className="block h-8 w-auto max-w-24 object-contain sm:h-10 sm:max-w-32" onError={() => setFailed(true)} />;
+}
+
 /** Top bar shared by the customer and agent portals (public-site style). */
 export default function CustomerPortalHeader({ quickLinks, profileHref = "/customer/profile", showNotifications = false }: CustomerPortalHeaderProps = {}) {
+  const pathname = usePathname();
+  const { settings } = usePublicSettings();
+  const logoUrl = pathname && platformLogoPaths.has(pathname) ? mediaUrl(settings.logo?.trim()) : "";
   const [profileOpen, setProfileOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
   const { user, logout } = useAuthContext();
@@ -64,7 +87,7 @@ export default function CustomerPortalHeader({ quickLinks, profileHref = "/custo
           href="/"
           className="text-2xl font-semibold tracking-tight text-[#0B1527]"
         >
-          Tourvaa
+          {logoUrl ? <PlatformLogo key={logoUrl} src={logoUrl} /> : "Tourvaa"}
         </Link>
         {/* Keep this action cluster out of the dedicated top-right lane used
             by the fixed Elfsight language picker.  The explicit margin is

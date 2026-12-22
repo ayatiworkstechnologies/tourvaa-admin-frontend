@@ -4,8 +4,9 @@ import ConfiguredSupportEmail from "@/components/public/ConfiguredSupportEmail";
 import LegalPageLayout, { LegalBullets, type LegalSection } from "@/components/public/LegalPageLayout";
 import PageUnavailable from "@/components/public/PageUnavailable";
 import { useContentBlock } from "@/hooks/useContentBlock";
+import { legalPolicyMetadata, type LegalPolicyMetadata } from "@/lib/cms/legalPages";
 
-type LegalHero = { title?: string; subtitle?: string; intro?: string; is_active?: boolean };
+type LegalHero = LegalPolicyMetadata & { title?: string; subtitle?: string; intro?: string; is_active?: boolean };
 type LegalSectionItem = { title?: string; body?: string };
 const slugify = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") || "section";
 
@@ -211,6 +212,7 @@ export default function CookiePolicyPage() {
 
   return (
     <LegalPageLayout
+      {...legalPolicyMetadata(hero)}
       title={hero.title || DEFAULT_HERO.title}
       subtitle={hero.subtitle || DEFAULT_HERO.subtitle}
       intro={hero.intro || DEFAULT_HERO.intro}

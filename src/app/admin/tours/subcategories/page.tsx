@@ -29,6 +29,7 @@ export default function SubcategoriesPage() {
     <CmsCrudPage
       title="Tour Sub Categories"
       endpoint="/tour-subcategories"
+      deletion={{ label: "Subcategory", nameField: "subcategory_name" }}
       requiredPermission="subcategories.view"
       createPermission="subcategories.create"
       editPermission="subcategories.edit"

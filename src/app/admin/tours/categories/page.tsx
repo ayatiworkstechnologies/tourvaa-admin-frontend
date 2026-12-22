@@ -8,6 +8,7 @@ export default function CategoriesPage() {
     <CmsCrudPage
       title="Tour Categories"
       endpoint="/tour-categories"
+      deletion={{ label: "Category", nameField: "category_name" }}
       topContent={<TourCategoryTabs />}
       requiredPermission="categories.view"
       createPermission="categories.create"

@@ -24,6 +24,7 @@ import { TourDiscount, DiscountHistoryEntry, getDiscounts, createDiscount, updat
 import { getApiErrorMessage } from "@/lib/utils/errorHandler";
 import { useToast } from "@/hooks/useToast";
 import { useConfirm } from "@/hooks/useConfirm";
+import { useCurrency } from "@/hooks/useCurrency";
 import Loader from "@/components/ui/Loader";
 import DatePicker from "@/components/ui/DatePicker";
 import api from "@/lib/api/client";
@@ -103,6 +104,8 @@ function SectionCard({
 }
 
 function DiscountPricePreview({ item, adultPrice, childPrice, currency }: { item: TourDiscount; adultPrice: number; childPrice: number; currency: string }) {
+  const { convert, outputCode } = useCurrency();
+  const displayPrice = (amount: number) => fmt(convert(amount, currency), outputCode(currency));
   const discountedAdult = discountedValue(item, adultPrice);
   const discountedChild = discountedValue(item, childPrice);
   if (adultPrice <= 0 && childPrice <= 0) return null;
@@ -117,11 +120,11 @@ function DiscountPricePreview({ item, adultPrice, childPrice, currency }: { item
           <div className="mt-1 flex items-baseline gap-1.5">
             {discountedAdult != null ? (
               <>
-                <span className="text-xs text-dash-subtle line-through">{fmt(adultPrice, currency)}</span>
-                <span className="text-sm font-black text-emerald-700">{fmt(discountedAdult, currency)}</span>
+                <span className="text-xs text-dash-subtle line-through">{displayPrice(adultPrice)}</span>
+                <span className="text-sm font-black text-emerald-700">{displayPrice(discountedAdult)}</span>
               </>
             ) : (
-              <span className="text-sm font-bold text-dash-text">{fmt(adultPrice, currency)}</span>
+              <span className="text-sm font-bold text-dash-text">{displayPrice(adultPrice)}</span>
             )}
           </div>
         </div>
@@ -132,11 +135,11 @@ function DiscountPricePreview({ item, adultPrice, childPrice, currency }: { item
           <div className="mt-1 flex items-baseline gap-1.5">
             {discountedChild != null ? (
               <>
-                <span className="text-xs text-dash-subtle line-through">{fmt(childPrice, currency)}</span>
-                <span className="text-sm font-black text-emerald-700">{fmt(discountedChild, currency)}</span>
+                <span className="text-xs text-dash-subtle line-through">{displayPrice(childPrice)}</span>
+                <span className="text-sm font-black text-emerald-700">{displayPrice(discountedChild)}</span>
               </>
             ) : (
-              <span className="text-sm font-bold text-dash-text">{fmt(childPrice, currency)}</span>
+              <span className="text-sm font-bold text-dash-text">{displayPrice(childPrice)}</span>
             )}
           </div>
         </div>
@@ -150,6 +153,8 @@ function AdminDiscountPricePreview({
 }: {
   item: TourDiscount; supplierOffer?: TourDiscount; supplierAdultPrice: number; supplierChildPrice: number; storefrontAdultPrice: number; storefrontChildPrice: number; currency: string;
 }) {
+  const { convert, outputCode } = useCurrency();
+  const displayPrice = (amount: number) => fmt(convert(amount, currency), outputCode(currency));
   if (supplierAdultPrice <= 0 && supplierChildPrice <= 0) return null;
   const isTourvaa = isTourvaaOwnedDiscount(item);
   // A TourVaa card must start from the supplier's already-discounted amount,
@@ -172,7 +177,7 @@ function AdminDiscountPricePreview({
               Customer Price (Storefront)
             </span>
             <div className="mt-1 flex items-baseline gap-1.5">
-              <span className="text-sm font-bold text-dash-text">{fmt(publishableAdult, currency)}</span>
+              <span className="text-sm font-bold text-dash-text">{displayPrice(publishableAdult)}</span>
             </div>
           </div>
           <div>
@@ -180,7 +185,7 @@ function AdminDiscountPricePreview({
               Discounted Price
             </span>
             <div className="mt-1 flex items-baseline gap-1.5">
-              <span className="text-sm font-black text-emerald-700">{fmt(finalStorefrontAdult, currency)}</span>
+              <span className="text-sm font-black text-emerald-700">{displayPrice(finalStorefrontAdult)}</span>
             </div>
           </div>
         </div>
@@ -196,7 +201,7 @@ function AdminDiscountPricePreview({
             Supplier Price to Tourvaa (1 Pax)
           </span>
           <div className="mt-1 flex items-baseline gap-1.5">
-            <span className="text-sm font-bold text-dash-text">{fmt(supplierAdultPrice, currency)}</span>
+            <span className="text-sm font-bold text-dash-text">{displayPrice(supplierAdultPrice)}</span>
           </div>
         </div>
         <div>
@@ -204,7 +209,7 @@ function AdminDiscountPricePreview({
             Discounted Price to Tourvaa
           </span>
           <div className="mt-1 flex items-baseline gap-1.5">
-            <span className="text-sm font-black text-emerald-700">{fmt(supplierAdultAfter, currency)}</span>
+            <span className="text-sm font-black text-emerald-700">{displayPrice(supplierAdultAfter)}</span>
           </div>
         </div>
       </div>

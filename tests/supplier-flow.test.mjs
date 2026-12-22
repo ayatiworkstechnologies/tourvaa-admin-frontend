@@ -167,8 +167,9 @@ check(
 );
 check("supplier portal mounts the shared language translator", supplierLayout.includes("ElfsightTranslator") && supplierLayout.includes("<ElfsightTranslator />"));
 check(
-  "supplier sees only supplier settlement details",
-  ["Supplier Gross Amount", "Commission to Tourvaa", "Supplier Net Payable", "Supplier Payment Status"].every((label) => bookingDetail.includes(label)),
+  "supplier booking details show net payable, payment status and payment date without gross or commission rows",
+  ["Supplier Net Payable", "Supplier Payment Status", "Supplier Payment Date"].every((label) => bookingDetail.includes(`label="${label}"`)) &&
+    ["Supplier Gross Amount", "Commission to Tourvaa", "Commission Amount"].every((label) => !bookingDetail.includes(label)),
 );
 
 const tours = read("src/app/supplier/tours/page.tsx");
@@ -400,9 +401,10 @@ check(
     !tourOverviewEditor.includes('{field("tour_pace"'),
 );
 check(
-  "basic tour details displays legacy prices in the supplier operating currency",
-  tourForm.includes("isSupplier ? convert(n, onePaxSlab.currency) : n") &&
-    tourForm.includes("isSupplier ? outputCode(onePaxSlab.currency) : onePaxSlab.currency"),
+  "shared Basic Information hides the one-traveller price previews and still submits the tour currency",
+  !tourForm.includes("Your price (1 pax)") &&
+    !tourForm.includes("Storefront price (1 pax)") &&
+    tourForm.includes('payload.currency = form.currency || "USD"'),
 );
 check("TourVaa storefront discounts reduce the admin profit preview", tourPricing.includes("markupFinancials") && tourPricing.includes("netProfit") && tourPricing.includes("deducted from TourVaa profit"));
 const tourDiscounts = read("src/components/tours/TourDiscountsTab.tsx");

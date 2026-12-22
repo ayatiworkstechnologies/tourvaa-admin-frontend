@@ -277,7 +277,7 @@ function BookingJourneyStepper({ status }: { status: string }) {
 export default function BookingDetailPage() {
   const params = useParams<{ id: string }>();
   const searchParams = useSearchParams();
-  const { formatExact } = useCurrency();
+  const { format: formatDisplayCurrency, formatExact } = useCurrency();
   const [booking, setBooking] = useState<Booking | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
@@ -857,12 +857,12 @@ export default function BookingDetailPage() {
                   </span>
                 </div>
                 <div className="mt-2 text-2xl font-black text-dash-text">
-                  {formatExact(booking.final_amount, booking.currency)}
+                  {formatDisplayCurrency(booking.final_amount, booking.currency)}
                 </div>
               </div>
               <div className="mt-4">
                 <div className="flex items-center justify-between text-xs font-semibold">
-                  <span className="text-dash-muted">Paid: {formatExact(booking.amount_paid, booking.currency)}</span>
+                  <span className="text-dash-muted">Paid: {formatDisplayCurrency(booking.amount_paid, booking.currency)}</span>
                   <span className="text-dash-brand font-bold">{percentPaid}%</span>
                 </div>
                 <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-dash-bg">
@@ -872,7 +872,7 @@ export default function BookingDetailPage() {
                   />
                 </div>
                 <div className="mt-2 text-[11px] text-dash-muted font-medium">
-                  Pending: {formatExact(booking.amount_pending, booking.currency)}
+                  Pending: {formatDisplayCurrency(booking.amount_pending, booking.currency)}
                 </div>
               </div>
             </div>
@@ -1247,16 +1247,16 @@ export default function BookingDetailPage() {
                   <div className="grid gap-3 sm:grid-cols-2">
                     <DetailField
                       label="Total Booking Amount"
-                      value={formatExact(booking.final_amount, booking.currency)}
+                      value={formatDisplayCurrency(booking.final_amount, booking.currency)}
                       highlight
                     />
                     <DetailField
                       label="Paid Amount"
-                      value={formatExact(booking.amount_paid, booking.currency)}
+                      value={formatDisplayCurrency(booking.amount_paid, booking.currency)}
                     />
                     <DetailField
                       label="Pending Amount"
-                      value={formatExact(booking.amount_pending, booking.currency)}
+                      value={formatDisplayCurrency(booking.amount_pending, booking.currency)}
                     />
                     <DetailField label="Payment Type" value={booking.payment_type} />
                     <DetailField
@@ -1280,21 +1280,21 @@ export default function BookingDetailPage() {
                     <div className="grid gap-3 sm:grid-cols-2">
                       <DetailField
                         label="Total Booking Amount"
-                        value={formatExact(booking.final_amount, booking.currency)}
+                        value={formatDisplayCurrency(booking.final_amount, booking.currency)}
                       />
                       <DetailField
                         label="Supplier Net Payable"
-                        value={formatExact(booking.supplier_net_payable, booking.currency)}
+                        value={formatDisplayCurrency(booking.supplier_net_payable, booking.supplier_breakdown?.currency ?? booking.currency)}
                       />
                       {booking.booking_source === "agent" && (
                         <DetailField
                           label="Agent Commission Payable"
-                          value={formatExact(booking.agent_commission_amount, booking.currency)}
+                          value={formatDisplayCurrency(booking.agent_commission_amount, booking.supplier_breakdown?.currency ?? booking.currency)}
                         />
                       )}
                       <DetailField
                         label="Tourvaa Gross Revenue"
-                        value={formatExact(booking.tourvaa_net_revenue, booking.currency)}
+                        value={formatDisplayCurrency(booking.tourvaa_net_revenue, booking.supplier_breakdown?.currency ?? booking.currency)}
                         highlight
                       />
                     </div>

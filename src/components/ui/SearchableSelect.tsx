@@ -19,6 +19,8 @@ type SearchableSelectProps = {
   id?: string;
   ariaLabel?: string;
   size?: "sm" | "md";
+  onSearchChange?: (query: string) => void;
+  emptyMessage?: string;
 };
 
 /** A compact searchable picker for long option lists such as country and city. */
@@ -33,6 +35,8 @@ export default function SearchableSelect({
   id,
   ariaLabel,
   size = "md",
+  onSearchChange,
+  emptyMessage = "No matching options",
 }: SearchableSelectProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -43,9 +47,10 @@ export default function SearchableSelect({
   const listboxId = `${id || `searchable-select-${generatedId}`}-listbox`;
   const selected = options.find((option) => option.value === value);
   const matches = useMemo(() => {
+    if (onSearchChange) return options;
     const normalized = query.trim().toLocaleLowerCase();
     return normalized ? options.filter((option) => option.label.toLocaleLowerCase().includes(normalized)) : options;
-  }, [options, query]);
+  }, [options, query, onSearchChange]);
   const triggerSize = size === "sm"
     ? "rounded-lg px-2.5 py-1.5 text-xs"
     : "rounded-xl px-3 py-2.5 text-sm";
@@ -56,12 +61,14 @@ export default function SearchableSelect({
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
         setOpen(false);
         setQuery("");
+        onSearchChange?.("");
       }
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setOpen(false);
         setQuery("");
+        onSearchChange?.("");
         triggerRef.current?.focus();
       }
     };
@@ -73,7 +80,7 @@ export default function SearchableSelect({
       document.removeEventListener("keydown", onKeyDown);
       window.clearTimeout(timer);
     };
-  }, [open]);
+  }, [open, onSearchChange]);
 
   return (
     <div ref={containerRef} className={`relative ${className}`}>
@@ -86,10 +93,10 @@ export default function SearchableSelect({
         aria-expanded={open}
         aria-controls={open ? listboxId : undefined}
         aria-label={ariaLabel}
-        onClick={() => setOpen((current) => {
-          if (current) setQuery("");
-          return !current;
-        })}
+        onClick={() => {
+          if (open) { setQuery(""); onSearchChange?.(""); }
+          setOpen(!open);
+        }}
         className={`flex w-full items-center gap-2 border border-dash-border bg-white text-left outline-none transition hover:border-slate-300 focus:border-dash-brand focus:ring-2 focus:ring-sky-100 disabled:cursor-not-allowed disabled:bg-dash-bg disabled:text-dash-subtle ${triggerSize}`}
       >
         <span className={`min-w-0 flex-1 truncate ${selected ? "font-medium text-dash-text" : "text-dash-subtle"}`}>
@@ -105,7 +112,7 @@ export default function SearchableSelect({
             <input
               ref={searchRef}
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => { setQuery(event.target.value); onSearchChange?.(event.target.value); }}
               placeholder={searchPlaceholder}
               aria-label={searchPlaceholder}
               aria-controls={listboxId}
@@ -115,9 +122,9 @@ export default function SearchableSelect({
           </div>
           <div id={listboxId} role="listbox" aria-label={placeholder} className="max-h-64 overflow-y-auto p-1.5">
             {matches.length === 0 ? (
-              <p role="status" aria-live="polite" className="px-3 py-4 text-center text-sm text-dash-subtle">No matching options</p>
+              <p role="status" aria-live="polite" className="px-3 py-4 text-center text-sm text-dash-subtle">{emptyMessage}</p>
             ) : matches.map((option) => (
-              <button key={option.value} type="button" role="option" aria-selected={option.value === value} onClick={() => { onChange(option.value); setOpen(false); setQuery(""); triggerRef.current?.focus(); }} className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition hover:bg-sky-50 ${option.value === value ? "bg-sky-50 font-semibold text-dash-brand" : "text-dash-text"}`}>
+              <button key={option.value} type="button" role="option" aria-selected={option.value === value} onClick={() => { onChange(option.value); setOpen(false); setQuery(""); onSearchChange?.(""); triggerRef.current?.focus(); }} className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition hover:bg-sky-50 ${option.value === value ? "bg-sky-50 font-semibold text-dash-brand" : "text-dash-text"}`}>
                 <span className="min-w-0 flex-1 truncate">{option.label}</span>
                 {option.value === value ? <Check aria-hidden="true" size={15} className="shrink-0" /> : null}
               </button>

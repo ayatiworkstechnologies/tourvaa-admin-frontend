@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   LuColumns2 as Columns,
   LuExternalLink as ExternalLink,
@@ -26,7 +26,8 @@ export type PageEditorSection = {
   label: string;
   // CMS tab editors stacked for this section - or `render` for a custom editor.
   tabs?: string[];
-  render?: () => ReactNode;
+  render?: (onChanged: () => void) => ReactNode;
+  keepMounted?: boolean;
   // Which live page this section previews (resolved by the caller's `previewSrc`).
   preview?: string;
   toggle?: SectionToggle;
@@ -135,6 +136,7 @@ export default function PageEditor({
   headerAction,
   selectedCountryId,
   onCountryPageDirtyChange,
+  previewMessage,
 }: {
   sections: PageEditorSection[];
   previewTitle: string;
@@ -151,6 +153,7 @@ export default function PageEditor({
   /** Country Pages has one shared selector for its editor and preview. */
   selectedCountryId?: number;
   onCountryPageDirtyChange?: (dirty: boolean) => void;
+  previewMessage?: { type: string; data: unknown };
 }) {
   const [uncontrolledActive, setUncontrolledActive] = useState(sections[0]?.key ?? "");
   const active = controlledActive ?? uncontrolledActive;
@@ -183,6 +186,17 @@ export default function PageEditor({
 
   const current = sections.find((sec) => sec.key === active) ?? sections[0];
   const src = previewSrc(current);
+  useEffect(() => {
+    if (!previewMessage) return;
+    const send = () => frameRef.current?.contentWindow?.postMessage(previewMessage, window.location.origin);
+    const receive = (event: MessageEvent) => {
+      if (event.origin === window.location.origin && event.source === frameRef.current?.contentWindow
+        && event.data === `${previewMessage.type}:ready`) send();
+    };
+    window.addEventListener("message", receive);
+    send();
+    return () => window.removeEventListener("message", receive);
+  }, [previewMessage]);
   const toggles = sections.filter((sec) => sec.toggle);
   const shownCount = toggles.filter((sec) => sec.toggle?.on).length;
 
@@ -193,6 +207,7 @@ export default function PageEditor({
   };
 
   const onFrameLoad = () => {
+    if (previewMessage) frameRef.current?.contentWindow?.postMessage(previewMessage, window.location.origin);
     if (!scrollToBottom) return;
     try {
       const win = frameRef.current?.contentWindow;
@@ -266,8 +281,8 @@ export default function PageEditor({
         }`}
       >
         {/* Editor Column */}
-        {showEditor && (
-          <div className="min-w-0 space-y-4">
+        {(showEditor || sections.some((section) => section.keepMounted)) && (
+          <div hidden={!showEditor} className="min-w-0 space-y-4">
             <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-0.5">
                 <div>
@@ -290,9 +305,14 @@ export default function PageEditor({
               </div>
             </div>
 
-            {current?.render
-              ? current.render()
-              : (current?.tabs ?? []).map((tab) => <CmsSectionContent key={tab} activeTab={tab} onChanged={handleRefresh} selectedCountryId={selectedCountryId} onCountryPageDirtyChange={onCountryPageDirtyChange} />)}
+            {sections.filter((section) => section.keepMounted || (showEditor && section.key === current?.key)).map((section) => {
+              const panel = section.render
+                ? section.render(handleRefresh)
+                : (section.tabs ?? []).map((tab) => <CmsSectionContent key={tab} activeTab={tab} onChanged={handleRefresh} selectedCountryId={selectedCountryId} onCountryPageDirtyChange={onCountryPageDirtyChange} />);
+              return section.keepMounted
+                ? <div key={section.key} hidden={section.key !== current?.key}>{panel}</div>
+                : <Fragment key={section.key}>{panel}</Fragment>;
+            })}
           </div>
         )}
 

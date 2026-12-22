@@ -103,9 +103,9 @@ export function useUsers({ enabled = true, page = 1, limit = 10, search = "", ac
     try {
       await api.delete(`/users/${id}`);
       await fetchUsers();
-      return true;
-    } catch {
-      return false;
+      return { success: true as const };
+    } catch (error) {
+      return { success: false as const, error };
     }
   };
 

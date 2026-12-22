@@ -87,7 +87,8 @@ export default function AgentCommissionTab() {
           <Percent size={18} /> Tourvaa Agent Commission
         </h2>
         <p className="mt-1 text-sm text-dash-muted">
-          Your approved agent commission is deducted from checkout prices or credited towards your completed bookings. Commission details remain private to your agent dashboard and are never revealed to travellers.
+Commissions are payable only on eligible bookings made directly through Tourvaa for products listed as Tourvaa products. Bookings made through third-party platforms, including Viator, are not eligible,
+even if the same or similar experience is listed on Tourvaa
         </p>
       </div>
 

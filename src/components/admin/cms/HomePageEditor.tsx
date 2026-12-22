@@ -5,6 +5,7 @@ import { LuPlus as Plus } from "react-icons/lu";
 import api from "@/lib/api/client";
 import { useToast } from "@/hooks/useToast";
 import ActionModal from "@/components/operations/ActionModal";
+import PopularSearchesEditor from "./PopularSearchesEditor";
 import PageEditor, { type PageEditorSection } from "./PageEditor";
 import ExtraSectionEditor, { extraSectionProblem, SectionTypePicker, suggestedCategory, useExtraSectionLookups } from "./HomeExtraSectionsPanel";
 import {
@@ -48,15 +49,7 @@ const HOME_SECTIONS: BuiltInSection[] = [
     key: "directory",
     label: "Popular Searches",
     visibility: MAP,
-    render: () => (
-      <section className="rounded-xl border border-dash-border bg-white p-5">
-        <h3 className="text-lg font-bold text-dash-text">Popular Searches</h3>
-        <p className="mt-1 text-sm text-dash-muted">
-          The tabbed directory of popular destination searches. It is built automatically from your published tours, so there is nothing to
-          edit here - use the switch in the section list to show or hide it.
-        </p>
-      </section>
-    ),
+    render: (onChanged) => <PopularSearchesEditor onChanged={onChanged} />,
   },
   { key: "airport", label: "Airport Transfers", tabs: ["airport-transfer"], visibility: MAP },
   { key: "faq", label: "FAQ", tabs: ["faq-heading", "help-centre"], visibility: MAP },

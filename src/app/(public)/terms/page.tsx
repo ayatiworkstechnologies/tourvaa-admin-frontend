@@ -5,10 +5,13 @@ import Link from "next/link";
 import ConfiguredSupportEmail from "@/components/public/ConfiguredSupportEmail";
 import LegalPageLayout, { LegalBullets, type LegalSection } from "@/components/public/LegalPageLayout";
 import PageUnavailable from "@/components/public/PageUnavailable";
+import LegalBody from "@/components/public/LegalBody";
+import type { LegalClause } from "@/lib/cms/legalBody";
+import { useLegalDraftPreview } from "@/hooks/useLegalDraftPreview";
 import { useContentBlock } from "@/hooks/useContentBlock";
+import { legalPolicyMetadata, type LegalPolicyMetadata } from "@/lib/cms/legalPages";
 
-type LegalHero = { title?: string; subtitle?: string; intro?: string; is_active?: boolean };
-type LegalSectionItem = { title?: string; body?: string };
+type LegalHero = LegalPolicyMetadata & { title?: string; subtitle?: string; intro?: string; is_active?: boolean };
 const slugify = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") || "section";
 
 const CANCELLATION_TIERS = [
@@ -374,12 +377,14 @@ const DEFAULT_SECTIONS: LegalSection[] = [
 
 export default function TermsPage() {
   const hero = useContentBlock<LegalHero>("terms_page_hero", DEFAULT_HERO);
-  const sectionsBlock = useContentBlock<{ items?: LegalSectionItem[] }>("terms_page_sections", {});
+  const sectionsBlock = useContentBlock<{ items?: LegalClause[] }>("terms_page_sections", {});
+  const draft = useLegalDraftPreview("terms");
 
   if (hero.is_active === false) return <PageUnavailable />;
 
-  const sections: LegalSection[] = sectionsBlock.items?.length
-    ? sectionsBlock.items.map((it, i) => ({
+  const items = draft ?? sectionsBlock.items;
+  const sections: LegalSection[] = items?.length
+    ? items.map((it, i) => ({
         // Checkout links use this stable anchor. Preserve it even if CMS
         // editors revise the clause title or its ordering.
         id: /cancell?ation/i.test(it.title || "")
@@ -387,12 +392,13 @@ export default function TermsPage() {
           : `${slugify(it.title || `section-${i + 1}`)}-${i}`,
         number: i + 1,
         label: it.title || "",
-        body: (it.body || "").split("\n").filter(Boolean).map((line, li) => <p key={li}>{line}</p>),
+        body: <LegalBody value={it.body ?? ""} />,
       }))
     : DEFAULT_SECTIONS;
 
   return (
     <LegalPageLayout
+      {...legalPolicyMetadata(hero)}
       title={hero.title || DEFAULT_HERO.title}
       subtitle={hero.subtitle || DEFAULT_HERO.subtitle}
       intro={hero.intro || DEFAULT_HERO.intro}

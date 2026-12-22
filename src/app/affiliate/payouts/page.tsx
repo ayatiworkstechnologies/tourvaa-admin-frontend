@@ -81,7 +81,7 @@ export default function AffiliatePayoutsPage() {
       <div className="mb-6">
         <div>
           <h1 className="text-2xl font-black text-dash-text">Payouts</h1>
-          <p className="mt-1 text-sm text-dash-muted">View your commission balance and Tourvaa-managed payout status.</p>
+          <p className="mt-1 text-sm text-dash-muted">Commissions are payable only on eligible bookings made directly through Tourvaa for products listed as Tourvaa products. Bookings made through third-party platforms, including Viator, are not eligible, even if the same or similar experience is listed on Tourvaa.</p>
         </div>
       </div>
 

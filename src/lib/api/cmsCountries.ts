@@ -24,10 +24,15 @@ export function formatCmsCountryOption(country: CmsCountryOption): string {
  * catalogue. Public country endpoints intentionally omit inactive records.
  */
 export async function fetchCmsCountryOptions(): Promise<CmsCountryOption[]> {
-  const response = await api.get("/countries", {
-    params: { page: 1, limit: 1000 },
-  });
-  const items = (response.data?.items || []) as CountryRecord[];
+  const items: CountryRecord[] = [];
+  let page = 1;
+  let totalPages = 1;
+  do {
+    const response = await api.get("/countries", { params: { page, limit: 1000 } });
+    items.push(...((response.data?.items || []) as CountryRecord[]));
+    totalPages = Number(response.data?.total_pages || 1);
+    page += 1;
+  } while (page <= totalPages);
 
   return items
     .map((country) => ({

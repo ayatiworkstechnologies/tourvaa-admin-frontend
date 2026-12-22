@@ -5,10 +5,13 @@ import Link from "next/link";
 import ConfiguredSupportEmail from "@/components/public/ConfiguredSupportEmail";
 import LegalPageLayout, { LegalBullets, type LegalSection } from "@/components/public/LegalPageLayout";
 import PageUnavailable from "@/components/public/PageUnavailable";
+import LegalBody from "@/components/public/LegalBody";
 import { useContentBlock } from "@/hooks/useContentBlock";
+import { legalPolicyMetadata, type LegalPolicyMetadata } from "@/lib/cms/legalPages";
+import { useLegalDraftPreview } from "@/hooks/useLegalDraftPreview";
+import type { LegalClause } from "@/lib/cms/legalBody";
 
-type LegalHero = { title?: string; subtitle?: string; intro?: string; is_active?: boolean };
-type LegalSectionItem = { title?: string; body?: string };
+type LegalHero = LegalPolicyMetadata & { title?: string; subtitle?: string; intro?: string; is_active?: boolean };
 const slugify = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") || "section";
 
 const DEFAULT_HERO = {
@@ -288,21 +291,24 @@ const DEFAULT_SECTIONS: LegalSection[] = [
 
 export default function PrivacyPolicyPage() {
   const hero = useContentBlock<LegalHero>("privacy_page_hero", DEFAULT_HERO);
-  const sectionsBlock = useContentBlock<{ items?: LegalSectionItem[] }>("privacy_page_sections", {});
+  const sectionsBlock = useContentBlock<{ items?: LegalClause[] }>("privacy_page_sections", {});
+  const draft = useLegalDraftPreview("privacy");
 
   if (hero.is_active === false) return <PageUnavailable />;
 
-  const sections: LegalSection[] = sectionsBlock.items?.length
-    ? sectionsBlock.items.map((it, i) => ({
+  const items = draft ?? sectionsBlock.items;
+  const sections: LegalSection[] = items?.length
+    ? items.map((it, i) => ({
         id: `${slugify(it.title || `section-${i + 1}`)}-${i}`,
         number: i + 1,
         label: it.title || "",
-        body: (it.body || "").split("\n").filter(Boolean).map((line, li) => <p key={li}>{line}</p>),
+        body: <LegalBody value={it.body ?? ""} />,
       }))
     : DEFAULT_SECTIONS;
 
   return (
     <LegalPageLayout
+      {...legalPolicyMetadata(hero)}
       title={hero.title || DEFAULT_HERO.title}
       subtitle={hero.subtitle || DEFAULT_HERO.subtitle}
       intro={hero.intro || DEFAULT_HERO.intro}

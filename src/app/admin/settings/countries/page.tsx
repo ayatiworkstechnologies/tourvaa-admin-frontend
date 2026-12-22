@@ -451,10 +451,10 @@ function CitiesTab({ canCreate, canEdit }: { canCreate: boolean; canEdit: boolea
 type Tab = "countries" | "states" | "cities" | "currencies";
 
 const TABS: { key: Tab; label: string; icon: typeof Globe }[] = [
-  { key: "countries", label: "Countries", icon: Globe },
+  { key: "countries", label: "Currencies", icon: Globe },
   { key: "states", label: "States", icon: MapPin },
   { key: "cities", label: "Cities", icon: MapPin },
-  { key: "currencies", label: "Currencies", icon: Coins },
+  { key: "currencies", label: "Countries", icon: Coins },
 ];
 
 function CountriesPageContent() {
