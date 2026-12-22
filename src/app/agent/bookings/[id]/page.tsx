@@ -6,7 +6,7 @@ import { use } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LuArrowLeft as ArrowLeft, LuCalendarCheck as CalendarCheck, LuClock as Clock, LuCreditCard as CreditCard, LuDownload as Download, LuFileText as FileText, LuLoaderCircle as Loader2, LuRefreshCw as RefreshCw, LuUser as User, LuCircleX as XCircle } from "react-icons/lu";
 import api from "@/lib/api/client";
-import { agentBookingDecisionLabel, agentBookingStatusLabel, BOOKING_AWAITING_CONFIRMATION_LABEL, BOOKING_AWAITING_CONFIRMATION_MESSAGE, BOOKING_PAYMENT_REQUIRED_MESSAGE } from "@/lib/constants/bookingStatus";
+import { agentBookingDetailStatus, agentBookingStatusLabel, BOOKING_AWAITING_CONFIRMATION_LABEL, BOOKING_AWAITING_CONFIRMATION_MESSAGE, BOOKING_PAYMENT_REQUIRED_MESSAGE } from "@/lib/constants/bookingStatus";
 import { downloadInvoicePdf, invoiceActionError } from "@/lib/api/services/invoiceService";
 import BookingPaymentModal from "@/components/bookings/BookingPaymentModal";
 import { AgentPageHeader, AgentPageShell } from "@/components/agent/AgentPage";
@@ -358,13 +358,17 @@ export default function AgentBookingDetailPage({ params }: { params: Promise<{ i
     );
   }
 
+  // Confirmation replaces the immediately preceding acceptance card in the Agent timeline.
+  const statusTimeline = (booking.status_history ?? []).filter((entry, index, history) => !(
+    entry.new_status === "supplier_accepted" && history[index + 1]?.new_status === "confirmed"
+  )).reverse();
   const travellers = booking.travellers ?? [];
   const pendingAmount = Number(booking.amount_pending ?? 0);
   const authorizedAmount = Number(booking.authorized_amount ?? 0);
   const payableAmount = Math.max(0, pendingAmount - authorizedAmount);
   const lifecycleLabel = agentBookingStatusLabel(booking.booking_status, booking.cancellation_source);
-  const bookingDisplayStatus = agentBookingDecisionLabel(booking.booking_status) ?? lifecycleLabel;
-  const isBookingRequestReceived = lifecycleLabel === BOOKING_AWAITING_CONFIRMATION_LABEL;
+  const bookingDisplayStatus = agentBookingDetailStatus(booking.booking_status, booking.cancellation_source);
+  const isBookingRequestReceived = (bookingDisplayStatus.description ?? lifecycleLabel) === BOOKING_AWAITING_CONFIRMATION_LABEL;
   const canRequestCancellation = Number(booking.amount_paid ?? 0) > 0 && !["cancelled", "completed", "refunded", "declined", "cancellation_requested"].includes(booking.booking_status);
   const canRemoveUnpaidBooking = Number(booking.amount_paid ?? 0) <= 0
     && booking.booking_status === "pending_payment"
@@ -383,7 +387,7 @@ export default function AgentBookingDetailPage({ params }: { params: Promise<{ i
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-2">
-            <Pill status={booking.booking_status}>{bookingDisplayStatus}</Pill>
+            <Pill status={booking.booking_status}>{bookingDisplayStatus.label}</Pill>
           </div>
           <div className="flex flex-wrap gap-2">
             {payableAmount > 0 && (
@@ -449,7 +453,12 @@ export default function AgentBookingDetailPage({ params }: { params: Promise<{ i
             <InfoRow label="Adults" value={booking.no_of_adults} />
             <InfoRow label="Children" value={booking.no_of_children ?? 0} />
             <InfoRow label="Total Travellers" value={booking.total_travellers ?? ((booking.no_of_adults ?? 0) + (booking.no_of_children ?? 0))} />
-            <InfoRow label="Booking Status" value={bookingDisplayStatus} />
+            <InfoRow label="Booking Status" value={
+              <>
+                <span>{bookingDisplayStatus.label}</span>
+                {bookingDisplayStatus.description && <span className="block text-xs font-normal text-dash-muted">{bookingDisplayStatus.description}</span>}
+              </>
+            } />
             <InfoRow label="Source" value={booking.booking_source?.replaceAll("_", " ") ?? "-"} />
             <InfoRow label="Created" value={dateText(booking.created_at)} />
             {(booking.customer_notes || booking.notes) && <InfoRow label="Notes" value={booking.customer_notes ?? booking.notes} />}
@@ -533,21 +542,25 @@ export default function AgentBookingDetailPage({ params }: { params: Promise<{ i
         </div>
       )}
 
-      {booking.status_history && booking.status_history.length > 0 && (
+      {statusTimeline.length > 0 && (
         <div className="order-4 rounded-2xl border border-[#DFE7F2] bg-white p-4 shadow-[0_10px_32px_-27px_rgba(28,73,135,.75)]">
           <h2 className="flex items-center gap-2 text-base font-black text-[#10213F]"><Clock size={16} className="text-[#2563EB]" /> Status Timeline</h2>
           <div className="mt-4 space-y-3">
-            {[...booking.status_history].reverse().map((entry) => (
-              <div key={entry.id} className="flex gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-4">
-                <div className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-indigo-500 ring-4 ring-indigo-100" />
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-black capitalize text-dash-text">{agentBookingDecisionLabel(entry.new_status) ?? entry.new_status.replaceAll("_", " ")}</p>
-                    <p className="text-xs text-dash-muted">{bookingDetailDate(entry.created_at)}</p>
+            {statusTimeline.map((entry) => {
+              const status = agentBookingDetailStatus(entry.new_status);
+              return (
+                <div key={entry.id} className="flex gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-4">
+                  <div className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-indigo-500 ring-4 ring-indigo-100" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm font-black capitalize text-dash-text">{status.label}</p>
+                      <p className="text-xs text-dash-muted">{bookingDetailDate(entry.created_at)}</p>
+                    </div>
+                    {status.description && <p className="text-xs text-dash-muted">{status.description}</p>}
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
