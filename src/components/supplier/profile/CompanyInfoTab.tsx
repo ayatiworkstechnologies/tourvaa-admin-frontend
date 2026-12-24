@@ -1,5 +1,7 @@
 "use client";
 
+import LandlineInput from "@/components/ui/LandlineInput";
+import { LANDLINE_ERROR, normalizeLandline } from "@/lib/utils/landline";
 import { useEffect, useState } from "react";
 import { LuCircleAlert as AlertCircle, LuCircleCheckBig as CheckCircle2, LuEye as Eye, LuEyeOff as EyeOff, LuLoaderCircle as Loader2, LuRefreshCw as RefreshCw } from "react-icons/lu";
 import axios from "axios";
@@ -69,6 +71,7 @@ export default function CompanyInfoTab({ onSaved }: { onSaved?: () => void }) {
   const { refreshSession, logout } = useAuthContext();
 
   // company form
+  const [landline, setLandline] = useState("");
   const [form, setForm] = useState<CompanyForm>({
     profile_image: "",
     supplier_name: "",
@@ -132,6 +135,7 @@ export default function CompanyInfoTab({ onSaved }: { onSaved?: () => void }) {
           setContactPhoneCountryIso(iso);
           setContactPhoneNumber(primaryContact.phone.startsWith(dial) ? primaryContact.phone.slice(dial.length) : primaryContact.phone.replace(/^\+/, ""));
         }
+        setLandline(String(s.business_info?.landline ?? ""));
         setForm({
           profile_image: p.profile_image || "",
           supplier_name: s.supplier_name || s.name || "",
@@ -163,6 +167,8 @@ export default function CompanyInfoTab({ onSaved }: { onSaved?: () => void }) {
 
   async function saveCompany(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const normalizedLandline = normalizeLandline(landline, phoneCountryIso);
+    if (normalizedLandline === undefined) { toast.error(LANDLINE_ERROR); return; }
     if (!e.currentTarget.reportValidity()) return;
     const phone = combinePhone(dialCodeForIso(phoneCountryIso), phoneNumber);
     if (!validateMobile(phone, true)) {
@@ -200,6 +206,7 @@ export default function CompanyInfoTab({ onSaved }: { onSaved?: () => void }) {
             phone: contactPhone, preferred_contact_method: form.contact_method || null,
           } : undefined,
           business_info: {
+            landline: normalizedLandline,
             trading_name: form.trading_name, business_email: form.business_email, website_url: form.website_url,
             years_in_business: parseInt(form.years_in_operation) || 0,
             business_registration_number: form.business_registration_number,
@@ -311,6 +318,7 @@ export default function CompanyInfoTab({ onSaved }: { onSaved?: () => void }) {
             required
             helpText={mobileHelp}
           />
+          <LandlineInput value={landline} onChange={setLandline} />
 
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block"><span className="mb-1 block text-xs font-bold uppercase text-dash-muted">Trading / Business Name <span className="normal-case font-normal">(if different)</span></span><input value={form.trading_name} onChange={e => set("trading_name", e.target.value)} className="w-full rounded-xl border border-dash-border px-3 py-2.5 text-sm" /></label>

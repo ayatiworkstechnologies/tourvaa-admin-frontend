@@ -582,7 +582,7 @@ const portalNavigation = [
   { label: "Agent Portal", href: "/agent-portal", icon: Briefcase },
   { label: "Supplier Portal", href: "/supplier-portal", icon: Building },
   ...(AFFILIATE_ENABLED
-    ? [{ label: "Affiliate Portal", href: "/affiliate-portal/login", icon: Handshake }]
+    ? [{ label: "Affiliate Portal", href: "/affiliate-portal", icon: Handshake }]
     : []),
 ];
 

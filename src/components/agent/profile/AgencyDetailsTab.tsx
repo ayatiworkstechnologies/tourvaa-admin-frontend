@@ -1,5 +1,7 @@
 "use client";
 
+import LandlineInput from "@/components/ui/LandlineInput";
+import { LANDLINE_ERROR, normalizeLandline } from "@/lib/utils/landline";
 import { useEffect, useState } from "react";
 import { LuCircleAlert as AlertCircle, LuCircleCheckBig as CheckCircle2, LuEye as Eye, LuEyeOff as EyeOff, LuLoaderCircle as Loader2, LuRefreshCw as RefreshCw } from "react-icons/lu";
 import axios from "axios";
@@ -72,6 +74,7 @@ export default function AgencyDetailsTab({ onSaved }: { onSaved?: () => void }) 
   const { refreshSession, logout } = useAuthContext();
 
   // agency form
+  const [landline, setLandline] = useState("");
   const [form, setForm] = useState<AgencyForm>({
     profile_image: "",
     agent_name: "",
@@ -128,6 +131,7 @@ export default function AgencyDetailsTab({ onSaved }: { onSaved?: () => void }) 
           setPhoneNumber(p.phone.startsWith(dial) ? p.phone.slice(dial.length) : p.phone.replace(/^\+/, ""));
         }
         const bi = (a.business_info ?? {}) as Record<string, unknown>;
+        setLandline(String(bi.landline_display ?? bi.landline ?? ""));
         const primary = Array.isArray(a.contacts) ? a.contacts.find((contact: { is_primary?: boolean }) => contact.is_primary) ?? a.contacts[0] : {};
         if (primary?.phone) {
           const iso = isoForDialCode(primary.phone);
@@ -163,6 +167,8 @@ export default function AgencyDetailsTab({ onSaved }: { onSaved?: () => void }) 
 
   async function saveAgency(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const normalizedLandline = normalizeLandline(landline, phoneCountryIso);
+    if (normalizedLandline === undefined) { toast.error(LANDLINE_ERROR); return; }
     if (!e.currentTarget.reportValidity()) return;
     const phone = combinePhone(dialCodeForIso(phoneCountryIso), phoneNumber);
     if (!validateMobile(phone, true)) { toast.error(mobileHelp); return; }
@@ -190,6 +196,8 @@ export default function AgencyDetailsTab({ onSaved }: { onSaved?: () => void }) 
           country_id: parseInt(form.country_id) || null,
           city_id: parseInt(form.city_id) || null,
           business_info: {
+            landline: normalizedLandline,
+            landline_display: normalizedLandline ? landline.trim() : null,
             years_in_business: parseInt(form.years_in_operation) || 0,
             monthly_customers_count: parseInt(form.monthly_customers_count) || 0,
             trading_name: form.trading_name, business_email: form.business_email.trim() || null, website_url: form.website_url, business_registration_number: form.business_registration_number,
@@ -312,6 +320,7 @@ export default function AgencyDetailsTab({ onSaved }: { onSaved?: () => void }) 
             required
             helpText={mobileHelp}
           />
+          <LandlineInput value={landline} onChange={setLandline} />
 
           {/* Address */}
           <label className="block">

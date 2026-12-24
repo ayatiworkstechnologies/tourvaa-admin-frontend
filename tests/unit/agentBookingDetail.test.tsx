@@ -64,7 +64,24 @@ describe("Agent booking details", () => {
     expect(row("Agent Commission Amount").getByText(/102\.60/)).toBeInTheDocument();
     expect(row("Agent Price After Commission").getByText(/1,990\.44/)).toBeInTheDocument();
     const timeline = screen.getByRole("heading", { name: "Status Timeline" }).parentElement!;
-    expect(timeline.textContent?.trim()).toBe("Status TimelineConfirmed18 Dec 2026Accepted17 Dec 2026Pending16 Dec 2026");
+    expect(timeline.textContent?.trim()).toBe("Status TimelineAccepted18 Dec 2026Booking ConfirmedPending16 Dec 2026Booking Request Received");
+  });
+
+  it("keeps completion and non-adjacent acceptance events in the timeline", async () => {
+    await showBooking({
+      booking_status: "completed",
+      status_history: [
+        { id: 1, new_status: "supplier_accepted", created_at: "2026-12-15" },
+        { id: 2, new_status: "pending_supplier_acceptance", created_at: "2026-12-16" },
+        { id: 3, new_status: "supplier_accepted", created_at: "2026-12-17" },
+        { id: 4, new_status: "confirmed", created_at: "2026-12-18" },
+        { id: 5, new_status: "completed", created_at: "2026-12-19" },
+      ],
+    });
+    const timeline = screen.getByRole("heading", { name: "Status Timeline" }).parentElement!;
+    expect(timeline.textContent?.trim()).toBe(
+      "Status TimelineConfirmed19 Dec 2026Booking CompletedAccepted18 Dec 2026Booking ConfirmedPending16 Dec 2026Booking Request ReceivedAccepted15 Dec 2026Booking Confirmed",
+    );
   });
 
   it("preserves an explicit due date from the existing payment summary", async () => {
@@ -88,13 +105,30 @@ describe("Agent booking details", () => {
   });
 
   it.each([
-    ["pending_supplier_acceptance", "Pending"],
-    ["supplier_accepted", "Accepted"],
-    ["confirmed", "Confirmed"],
-    ["cancelled", "Cancelled by Tourvaa"],
-    ["declined", "Cancelled by Tourvaa"],
-  ])("displays %s as %s in Booking Information", async (booking_status, label) => {
-    await showBooking({ booking_status });
-    expect(row("Booking Status").getByText(label)).toBeInTheDocument();
+    ["pending_supplier_acceptance", "Pending", "Booking Request Received"],
+    ["supplier_accepted", "Accepted", "Booking Confirmed"],
+    ["confirmed", "Accepted", "Booking Confirmed"],
+    ["completed", "Confirmed", "Booking Completed"],
+    ["cancelled", "Cancelled", "Booking Cancelled"],
+    ["declined", "Cancelled by Tourvaa", undefined],
+  ])("displays %s as %s consistently", async (booking_status, label, description) => {
+    await showBooking({
+      booking_status,
+      status_history: [{
+        id: 1, new_status: booking_status, change_source: "supplier",
+        reason: "Supplier accepted booking", created_at: "2026-12-16",
+      }],
+    });
+    const info = row("Booking Status");
+    const timeline = within(screen.getByRole("heading", { name: "Status Timeline" }).parentElement!);
+    expect(info.getByText(label)).toBeInTheDocument();
+    expect(timeline.getByText(label)).toBeInTheDocument();
+    expect(timeline.getByText("16 Dec 2026")).toBeInTheDocument();
+    expect(timeline.queryByText(/supplier/i)).toBeNull();
+    if (description) {
+      expect(info.getByText(description)).toBeInTheDocument();
+      expect(timeline.getByText(description)).toBeInTheDocument();
+    }
+    if (booking_status !== "completed") expect(screen.queryByText("Booking Completed")).toBeNull();
   });
 });

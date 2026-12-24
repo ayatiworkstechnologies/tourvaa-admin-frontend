@@ -1,6 +1,7 @@
 export const LEGAL_PAGES = {
   terms: { tab: "terms-page", block: "terms_page", path: "/terms", preview: "Live Terms & Conditions page" },
   privacy: { tab: "privacy-page", block: "privacy_page", path: "/privacy-policy", preview: "Live Privacy Policy page" },
+  cookie: { tab: "cookie-page", block: "cookie_page", path: "/cookie-policy", preview: "Live Cookie Policy page" },
   "partner-terms": { tab: "partner-terms", block: "partner_terms", path: "/partner-terms", preview: "Legal page preview" },
   "partner-privacy": { tab: "partner-privacy", block: "partner_privacy", path: "/partner-privacy", preview: "Legal page preview" },
   "supplier-terms": { tab: "supplier-terms", block: "supplier_terms", path: "/supplier-terms", preview: "Legal page preview" },
@@ -9,7 +10,7 @@ export const LEGAL_PAGES = {
 
 export type LegalPage = keyof typeof LEGAL_PAGES;
 export type CmsRichTextPage = LegalPage | "help-centre";
-export type PartnerPolicyPage = Exclude<LegalPage, "terms" | "privacy">;
+export type PartnerPolicyPage = Exclude<LegalPage, "terms" | "privacy" | "cookie">;
 
 export type LegalPolicyMetadata = { last_updated?: string; policy_version?: string };
 

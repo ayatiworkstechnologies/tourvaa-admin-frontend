@@ -1142,7 +1142,7 @@ export const CONTENT_BLOCK_TABS: ContentBlockTabConfig[] = [
         hint: "Leave empty to use the built-in legal text. Editing this list replaces ALL sections below - add a new entry to append a new clause without losing the others.",
         subfields: [
           { key: "title", label: "Section Title", type: "text" as const },
-          { key: "body", label: page === "cookie" ? "Body (one paragraph per line)" : "Body", type: page === "cookie" ? "textarea" as const : "rich-text" as const },
+          { key: "body", label: "Body", type: "rich-text" as const },
         ],
       },
     ],

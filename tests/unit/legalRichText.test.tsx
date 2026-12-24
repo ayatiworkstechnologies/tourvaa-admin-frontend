@@ -118,9 +118,9 @@ describe("Legal rich text", () => {
     await waitFor(() => expect(block.data.items).toEqual([{ title: "Existing clause", body: legacy }]));
   });
 
-  it("keeps the Cookie Policy body as plain text", () => {
+  it("uses the shared rich-text editor for Cookie Policy", () => {
     const tab = CONTENT_BLOCK_TABS.find((item) => item.blockKey === "cookie_page_sections");
-    expect(tab?.fields[0].subfields?.find((field) => field.key === "body")?.type).toBe("textarea");
+    expect(tab?.fields[0].subfields?.find((field) => field.key === "body")?.type).toBe("rich-text");
   });
 
   it("keeps a long unsaved clause when switching sections and preview modes", async () => {

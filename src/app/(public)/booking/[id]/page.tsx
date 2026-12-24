@@ -47,6 +47,8 @@ import {
 import api from "@/lib/api/client";
 import { StripeBadge, PayPalLogo, VisaBadge, MastercardBadge, AmexBadge } from "@/components/common/PaymentLogos";
 import DatePicker from "@/components/ui/DatePicker";
+import LandlineInput from "@/components/ui/LandlineInput";
+import { LANDLINE_ERROR, normalizeLandline } from "@/lib/utils/landline";
 import CountryPhoneInput from "@/components/ui/CountryPhoneInput";
 import CancellationPolicyModal from "@/components/public/CancellationPolicyModal";
 import { fetchPublicTourDetail, PublicTourDetail } from "@/lib/api/publicClient";
@@ -77,6 +79,7 @@ type PassengerData = {
   lastName: string;
   phoneCountry: string;
   phone: string;
+  landline?: string;
   email: string;
   age: string;
   gender: string;
@@ -1150,6 +1153,10 @@ export default function DynamicTourBookingPage() {
 
       // --- Lead passenger contact fields (mandatory) ---
       if (i === 0) {
+        if (normalizeLandline(p.landline ?? "", isoForDialCode(p.phoneCountry)) === undefined) {
+          newErrors[i].landline = LANDLINE_ERROR;
+          firstError ??= LANDLINE_ERROR;
+        }
         const emailVal = p.email.trim();
         if (!emailVal) {
           newErrors[i].email = "Email address is required.";
@@ -1192,6 +1199,7 @@ export default function DynamicTourBookingPage() {
       gender: p.gender || undefined,
       email: idx === 0 ? p.email.trim() : undefined,
       phone: idx === 0 ? `${p.phoneCountry}${p.phone}`.trim() : undefined,
+      landline: idx === 0 ? normalizeLandline(p.landline ?? "", isoForDialCode(p.phoneCountry)) : undefined,
       is_primary_contact: idx === 0,
     }));
 
@@ -2265,6 +2273,15 @@ export default function DynamicTourBookingPage() {
                                   placeholder="e.g. 98765 43210"
                                 />
                               </div>
+
+                              <LandlineInput
+                                value={passenger.landline ?? ""}
+                                onChange={(value) => {
+                                  handlePassengerChange(idx, "landline", value);
+                                  clearPassengerFieldError(idx, "landline");
+                                }}
+                                error={passengerErrors[idx]?.landline}
+                              />
 
                               {/* Email Address */}
                               <div>

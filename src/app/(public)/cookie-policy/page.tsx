@@ -2,6 +2,8 @@
 
 import ConfiguredSupportEmail from "@/components/public/ConfiguredSupportEmail";
 import LegalPageLayout, { LegalBullets, type LegalSection } from "@/components/public/LegalPageLayout";
+import LegalBody from "@/components/public/LegalBody";
+import { useLegalDraftPreview } from "@/hooks/useLegalDraftPreview";
 import PageUnavailable from "@/components/public/PageUnavailable";
 import { useContentBlock } from "@/hooks/useContentBlock";
 import { legalPolicyMetadata, type LegalPolicyMetadata } from "@/lib/cms/legalPages";
@@ -199,14 +201,17 @@ export default function CookiePolicyPage() {
   const hero = useContentBlock<LegalHero>("cookie_page_hero", DEFAULT_HERO);
   const sectionsBlock = useContentBlock<{ items?: LegalSectionItem[] }>("cookie_page_sections", {});
 
+  const draft = useLegalDraftPreview("cookie");
+  const items = draft ?? sectionsBlock.items;
+
   if (hero.is_active === false) return <PageUnavailable />;
 
-  const sections: LegalSection[] = sectionsBlock.items?.length
-    ? sectionsBlock.items.map((it, i) => ({
+  const sections: LegalSection[] = items?.length
+    ? items.map((it, i) => ({
         id: `${slugify(it.title || `section-${i + 1}`)}-${i}`,
         number: i + 1,
         label: it.title || "",
-        body: (it.body || "").split("\n").filter(Boolean).map((line, li) => <p key={li}>{line}</p>),
+        body: <LegalBody value={it.body ?? ""} />,
       }))
     : DEFAULT_SECTIONS;
 

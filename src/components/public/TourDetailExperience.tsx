@@ -272,10 +272,12 @@ function parseItineraryDetail(
 function LightboxModal({
   media,
   initialIndex,
+  title,
   onClose,
 }: {
   media: GalleryMedia[];
   initialIndex: number;
+  title?: string;
   onClose: () => void;
 }) {
   const [index, setIndex] = useState(initialIndex);
@@ -331,16 +333,16 @@ function LightboxModal({
       ref={dialogRef}
       role="dialog"
       aria-modal="true"
-      aria-label="Tour media gallery"
+      aria-label={title ?? "Tour media gallery"}
       className="fixed inset-0 z-[2147483000] flex flex-col bg-slate-950/95 backdrop-blur-md text-white animate-fade-in"
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <div className="flex items-center justify-between px-6 py-4 border-b border-white/10">
         <div className="flex items-center gap-3">
           <span className="text-xs font-bold uppercase tracking-widest text-amber-400">
-            Media {index + 1} of {media.length} · {isVideo ? "Video" : "Photo"}
+            {title ?? `Media ${index + 1} of ${media.length} · ${isVideo ? "Video" : "Photo"}`}
           </span>
-          {current?.title && (
+          {!title && current?.title && (
             <span className="hidden sm:inline text-sm font-semibold text-white/90">
               · {current.title}
             </span>
@@ -350,7 +352,7 @@ function LightboxModal({
           ref={closeButtonRef}
           type="button"
           onClick={onClose}
-          aria-label="Close media gallery"
+          aria-label={title ? `Close ${title}` : "Close media gallery"}
           className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white transition cursor-pointer"
         >
           <X size={20} />
@@ -981,6 +983,8 @@ export default function TourDetailExperience({
 
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
+  const [routeMapOpen, setRouteMapOpen] = useState(false);
+  const routeMapButtonRef = useRef<HTMLButtonElement>(null);
   const [lightboxMedia, setLightboxMedia] = useState<GalleryMedia[]>([]);
 
   const openLightbox = (
@@ -1808,6 +1812,17 @@ export default function TourDetailExperience({
           onClose={() => setLightboxOpen(false)}
         />
       )}
+      {routeMapOpen && tour.map_image && (
+        <LightboxModal
+          title="Route map"
+          media={[{ kind: "photo", url: mediaUrl(tour.map_image), title: "Route map" }]}
+          initialIndex={0}
+          onClose={() => {
+            setRouteMapOpen(false);
+            routeMapButtonRef.current?.focus();
+          }}
+        />
+      )}
       {itineraryPreviewOpen && (
         <ItineraryPdfPreview
           previewUrl={itineraryPreviewUrl}
@@ -2331,15 +2346,16 @@ export default function TourDetailExperience({
               {(!overviewCanCollapse || overviewExpanded) && (tour.map_image || tour.tour_video_url) && (
                 <div className="mt-5 flex flex-wrap gap-2.5 pt-4 border-t border-slate-100">
                   {tour.map_image && (
-                    <a
-                      href={mediaUrl(tour.map_image)}
-                      target="_blank"
-                      rel="noreferrer"
+                    <button
+                      ref={routeMapButtonRef}
+                      type="button"
+                      aria-haspopup="dialog"
+                      onClick={() => setRouteMapOpen(true)}
                       className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:border-blue-300 hover:text-blue-700 transition"
                     >
                       <MapIcon size={14} />
                       <span>View Route Map</span>
-                    </a>
+                    </button>
                   )}
                 </div>
               )}

@@ -387,6 +387,13 @@ export default function AffiliateDetailPage() {
             contactPhone={record.phone}
           />
 
+          {record.landline && (
+            <p className="text-sm text-dash-muted">
+              Landline Number{" "}
+              <a href={`tel:${record.landline}`} className="font-medium text-dash-brand">{record.landline}</a>
+            </p>
+          )}
+
           <CompletionChecklist checks={checks} />
 
           <section className="rounded-2xl border border-dash-border-soft bg-white p-5 shadow-[0_1px_4px_0_rgb(0,0,0,0.04)] sm:p-6">

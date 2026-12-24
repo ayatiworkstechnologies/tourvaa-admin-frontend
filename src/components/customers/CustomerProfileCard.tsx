@@ -178,6 +178,12 @@ export default function CustomerProfileCard({ customer }: { customer: Customer }
                 </span>
               )}
 
+              {customer.landline && (
+                <div className="text-sm text-dash-muted">
+                  Landline Number{" "}
+                  <a className="font-medium text-dash-text hover:text-dash-brand" href={`tel:${customer.landline}`}>{customer.landline}</a>
+                </div>
+              )}
               {customer.phone ? (
                 <span className="inline-flex items-center gap-1.5">
                   <Phone size={14} className="text-dash-subtle shrink-0" />

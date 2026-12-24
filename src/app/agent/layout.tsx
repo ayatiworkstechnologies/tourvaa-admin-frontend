@@ -27,8 +27,8 @@ const NAV = [
   { href: "/agent/invoices", icon: ReceiptText, label: "Invoices", section: "Finance" },
   { href: "/agent/payouts", icon: CircleDollarSign, label: "Earnings", section: "Finance" },
   { href: "/agent/messages", icon: MessageSquare, label: "Messages", section: "Communication" },
-  { href: "/partner-terms", icon: ReceiptText, label: "Terms & Conditions", section: "Policies" },
-  { href: "/partner-privacy", icon: ReceiptText, label: "Privacy Policy", section: "Policies" },
+  { href: "/partner-terms", icon: ReceiptText, label: "Terms & Conditions", section: "Policies", target: "_blank" as const, rel: "noopener noreferrer" },
+  { href: "/partner-privacy", icon: ReceiptText, label: "Privacy Policy", section: "Policies", target: "_blank" as const, rel: "noopener noreferrer" },
   { href: "/agent/profile", icon: User, label: "My Profile", placement: "bottom" as const },
 ];
 

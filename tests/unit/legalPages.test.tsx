@@ -19,6 +19,7 @@ vi.mock("@/providers/AuthProvider", () => ({ useAuthContext: () => ({ isLoggedIn
 const routes = [
   ["terms", TermsPage, "cancellation-terms"],
   ["privacy", PrivacyPage, "cancellation-policy-0"],
+  ["cookie", CookiePolicyPage, "cancellation-policy-0"],
   ["partner-terms", PartnerTerms, "section-1"],
   ["partner-privacy", PartnerPrivacy, "section-1"],
   ["supplier-terms", SupplierTerms, "section-1"],
@@ -44,7 +45,6 @@ afterEach(() => {
 describe("Published legal pages and draft previews", () => {
   it.each([
     ...routes.map(([page, Page]) => [LEGAL_PAGES[page].block, Page] as const),
-    ["cookie_page", CookiePolicyPage] as const,
   ])("%s shows its saved policy date and version", (block, Page) => {
     blocks.set(`${block}_hero`, { last_updated: "2026-12-17", policy_version: "2.5.1" });
     blocks.set(`${block}_sections`, { items: [{ title: "Clause", body: "Published clause" }] });

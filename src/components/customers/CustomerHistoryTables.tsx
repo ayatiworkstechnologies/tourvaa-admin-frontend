@@ -225,7 +225,7 @@ export function CustomerPaymentHistory({ rows }: { rows: PaymentHistory[] }) {
       header: "Booking",
       className: "text-dash-muted",
       render: (row) => {
-        const code = row.booking_code || (row.booking_id ? `TVAC-${row.booking_id}` : "-");
+        const code = row.booking_code || (row.booking_id ? `#${row.booking_id}` : "-");
         if (code === "-") return "-";
         return (
           <Link

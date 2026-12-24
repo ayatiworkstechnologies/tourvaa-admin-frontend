@@ -12,6 +12,7 @@ export type ReviewRecord = {
   business_type?: string;
   email?: string;
   phone?: string;
+  landline?: string | null;
   type?: string;
   supplier_type?: string;
   agent_type?: string;

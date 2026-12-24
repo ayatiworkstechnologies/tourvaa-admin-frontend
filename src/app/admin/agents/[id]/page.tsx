@@ -944,6 +944,12 @@ export default function AgentDetailPage() {
                       <h3 className="text-sm font-black text-dash-text">Digital Presence & Website</h3>
                     </div>
                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      {typeof businessInfo?.landline === "string" && businessInfo.landline && (
+                        <div className="rounded-xl bg-dash-bg p-3.5">
+                          <p className="text-[11px] font-bold uppercase text-dash-subtle">Landline Number</p>
+                          <a className="mt-1 block text-sm text-dash-brand" href={`tel:${businessInfo.landline}`}>{typeof businessInfo.landline_display === "string" && businessInfo.landline_display.trim() ? businessInfo.landline_display : businessInfo.landline}</a>
+                        </div>
+                      )}
                       <div className="rounded-xl bg-dash-bg p-3.5">
                         <p className="text-[11px] font-bold uppercase text-dash-subtle">Business Email</p>
                         {businessInfo?.business_email ? (

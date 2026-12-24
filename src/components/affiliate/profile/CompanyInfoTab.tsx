@@ -1,5 +1,8 @@
 "use client";
 
+import LandlineInput from "@/components/ui/LandlineInput";
+import { LANDLINE_ERROR, normalizeLandline } from "@/lib/utils/landline";
+import { isoForDialCode } from "@/lib/utils/phoneCountries";
 import { useEffect, useState } from "react";
 import { LuCircleCheckBig as CheckCircle2, LuEye as Eye, LuEyeOff as EyeOff, LuLoaderCircle as Loader2 } from "react-icons/lu";
 import api from "@/lib/api/client";
@@ -52,6 +55,7 @@ export default function CompanyInfoTab() {
   const toast = useToast();
   const { user, refreshSession, logout } = useAuthContext();
 
+  const [landline, setLandline] = useState("");
   const [form, setForm] = useState<ProfileForm>(EMPTY_PROFILE);
   const [marketing, setMarketing] = useState<MarketingForm>(EMPTY_MARKETING);
   const [invoicing, setInvoicing] = useState<InvoicingForm>(EMPTY_INVOICING);
@@ -64,6 +68,7 @@ export default function CompanyInfoTab() {
   useEffect(() => {
     api.get("/affiliates/me").then(res => {
       const d = res.data?.data ?? res.data ?? {};
+      setLandline(String(d.landline ?? ""));
       setForm({
         name: d.name || user?.name || "",
         phone: d.phone || "",
@@ -120,6 +125,8 @@ export default function CompanyInfoTab() {
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
+    const normalizedLandline = normalizeLandline(landline, form.phone.trim().startsWith("+") ? isoForDialCode(form.phone) : undefined);
+    if (normalizedLandline === undefined) { toast.error(LANDLINE_ERROR); return; }
     const profilePhone = form.phone.trim().startsWith("+") ? `+${digitsOnly(form.phone)}` : form.phone.trim();
     if (profilePhone && !validateMobile(profilePhone)) {
       toast.error("Enter your phone with its country code, for example +919876543210.");
@@ -135,6 +142,7 @@ export default function CompanyInfoTab() {
       await api.patch("/affiliates/me", {
         name: form.name,
         phone: profilePhone,
+        landline: normalizedLandline,
         website_url: form.website_url,
         country_id: parseInt(form.country_id) || null,
         city_id: parseInt(form.city_id) || null,
@@ -247,6 +255,7 @@ export default function CompanyInfoTab() {
                   className="w-full rounded-xl border border-dash-border px-3 py-2.5 text-sm outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-100" />
               </label>
 
+              <LandlineInput value={landline} onChange={setLandline} />
               <label className="block">
                 <span className="mb-1 block text-xs font-bold uppercase text-dash-muted">Website / Blog</span>
                 <input value={form.website_url} onChange={e => set("website_url", e.target.value)} placeholder="https://example.com"

@@ -1,5 +1,7 @@
 "use client";
 
+import LandlineInput from "@/components/ui/LandlineInput";
+import { LANDLINE_ERROR, normalizeLandline } from "@/lib/utils/landline";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -74,6 +76,7 @@ export default function CustomerProfilePage() {
   const initialLast = userParts.slice(1).join(" ") || "";
 
   // Form states initialized cleanly from auth session
+  const [landline, setLandline] = useState("");
   const [firstName, setFirstName] = useState(initialFirst);
   const [lastName, setLastName] = useState(initialLast);
   const [email, setEmail] = useState(user?.email || "");
@@ -124,6 +127,7 @@ export default function CustomerProfilePage() {
         const response = await api.get("/customers/me");
         const d = response.data.data;
         if (d) {
+          setLandline(String(d.landline ?? ""));
           const nameParts = (d.full_name || d.name || "").trim().split(" ");
           if (nameParts.length > 1) {
             setFirstName(nameParts[0]);
@@ -220,6 +224,8 @@ export default function CustomerProfilePage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    const normalizedLandline = normalizeLandline(landline, phoneCountryIso);
+    if (normalizedLandline === undefined) { toast.error(LANDLINE_ERROR); return; }
     if (!firstName.trim() || !lastName.trim()) {
       toast.error("Enter your first and last name.");
       return;
@@ -241,6 +247,7 @@ export default function CustomerProfilePage() {
     try {
       const fullName = `${firstName} ${lastName}`.trim();
       await api.patch("/customers/me", {
+        landline: normalizedLandline,
         full_name: fullName,
         phone,
         profile_image: profileImage,
@@ -400,6 +407,7 @@ export default function CustomerProfilePage() {
                     label="Phone Number"
                     helpText="Select country code, then enter the local mobile number."
                   />
+                  <LandlineInput value={landline} onChange={setLandline} />
                   <DatePicker
                     value={dob}
                     onChange={setDob}
