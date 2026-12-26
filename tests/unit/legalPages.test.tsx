@@ -43,6 +43,21 @@ afterEach(() => {
 });
 
 describe("Published legal pages and draft previews", () => {
+  it.each(routes)("%s renders the edited support callout", (page, Page) => {
+    const { block } = LEGAL_PAGES[page];
+    blocks.set(block + "_hero", {
+      support_title: "Talk to the policy team",
+      support_message: "Request an explanation of a clause.",
+      support_label: "Ask a question",
+      support_link: "/contact?topic=policy",
+    });
+    blocks.set(block + "_sections", { items: [{ title: "Policy", body: "Published content" }] });
+    render(<Page />);
+    expect(screen.getByText("Talk to the policy team")).toBeInTheDocument();
+    expect(screen.getByText("Request an explanation of a clause.")).toBeInTheDocument();
+    expect(screen.getByText("Ask a question").closest("a")).toHaveAttribute("href", "/contact?topic=policy");
+  });
+
   it.each([
     ...routes.map(([page, Page]) => [LEGAL_PAGES[page].block, Page] as const),
   ])("%s shows its saved policy date and version", (block, Page) => {
@@ -58,6 +73,22 @@ describe("Published legal pages and draft previews", () => {
     render(<PrivacyPage />);
     expect(screen.getByText("Last Updated: September 2026")).toBeInTheDocument();
     expect(screen.getByText("Version 2.4 (Active)")).toBeInTheDocument();
+  });
+
+  it.each(routes.slice(3))("%s keeps its own contact when displaying general clauses", (page, Page) => {
+    const general = LEGAL_PAGES[page.endsWith("terms") ? "terms" : "privacy"].block;
+    blocks.set(general + "_sections", { items: [{ title: "General clause", body: "General content" }] });
+    blocks.set(general + "_hero", { support_link: "/general-contact", policy_version: "2.0" });
+    blocks.set(LEGAL_PAGES[page].block + "_hero", {
+      support_title: "Partner assistance", support_label: "Contact our team",
+      support_link: "/partner-contact", support_message: "Ask about your agreement.", policy_version: "9.0",
+    });
+    render(<Page />);
+    expect(screen.getByText("General content")).toBeInTheDocument();
+    expect(screen.getByText("Version 2.0 (Active)")).toBeInTheDocument();
+    expect(screen.getByText("Partner assistance")).toBeInTheDocument();
+    expect(screen.getByText("Ask about your agreement.")).toBeInTheDocument();
+    expect(screen.getByText("Contact our team").closest("a")).toHaveAttribute("href", "/partner-contact");
   });
 
   it("does not label fallback customer clauses with a supplier policy version", () => {

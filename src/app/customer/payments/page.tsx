@@ -39,9 +39,9 @@ function statusClass(status?: string) {
 export default function CustomerPaymentsPage() {
   // Payment rows are completed/authorized transaction records. Keep their
   // gateway settlement currency rather than converting them for browsing.
-  const { formatExact } = useCurrency();
+  const { formatRecord } = useCurrency();
   const money = (value: string | number | undefined, currency = "USD") =>
-    value == null || value === "" ? "-" : formatExact(value, currency);
+    value == null || value === "" ? "-" : formatRecord(value, currency);
   const [rows, setRows] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);

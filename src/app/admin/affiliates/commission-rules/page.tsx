@@ -40,7 +40,7 @@ export default function AdminAffiliateCommissionRulesPage() {
 
   const [form, setForm] = useState({
     name: "", affiliate_id: "", tour_id: "", category_id: "",
-    commission_type: "percentage", percentage: "", fixed_amount: "", priority: "0",
+    fixed_amount: "", priority: "0",
   });
 
   const load = useCallback(async () => {
@@ -71,14 +71,14 @@ export default function AdminAffiliateCommissionRulesPage() {
         affiliate_id: form.affiliate_id ? Number(form.affiliate_id) : null,
         tour_id: form.tour_id ? Number(form.tour_id) : null,
         category_id: form.category_id ? Number(form.category_id) : null,
-        commission_type: form.commission_type,
-        percentage: form.commission_type === "percentage" ? form.percentage || "0" : "0",
-        fixed_amount: form.commission_type === "fixed" ? form.fixed_amount || "0" : "0",
+        commission_type: "fixed",
+        percentage: "0",
+        fixed_amount: form.fixed_amount || "0",
         priority: Number(form.priority) || 0,
       });
       toast.success("Commission rule created.");
       setShowForm(false);
-      setForm({ name: "", affiliate_id: "", tour_id: "", category_id: "", commission_type: "percentage", percentage: "", fixed_amount: "", priority: "0" });
+      setForm({ name: "", affiliate_id: "", tour_id: "", category_id: "", fixed_amount: "", priority: "0" });
       await load();
     } catch (e) {
       toast.error(getApiErrorMessage(e) || "Could not create commission rule.");
@@ -119,7 +119,7 @@ export default function AdminAffiliateCommissionRulesPage() {
     { key: "scope", header: "Scope", className: "text-xs font-bold text-dash-muted", render: (r) => scopeLabel(r) },
     { key: "target", header: "Affiliate / Tour / Category", className: "text-xs text-dash-muted", render: (r) => [r.affiliate_id && `Aff #${r.affiliate_id}`, r.tour_id && `Tour #${r.tour_id}`, r.category_id && `Cat #${r.category_id}`].filter(Boolean).join(", ") || "-" },
     { key: "type", header: "Type", className: "text-xs capitalize text-dash-muted", render: (r) => r.commission_type },
-    { key: "value", header: "Value", className: "text-sm font-bold text-dash-text", render: (r) => (r.commission_type === "percentage" ? `${r.percentage}%` : r.fixed_amount) },
+    { key: "value", header: "Value", className: "text-sm font-bold text-dash-text", render: (r) => (r.commission_type === "percentage" ? "Affiliate profile rate" : r.fixed_amount) },
     { key: "priority", header: "Priority", className: "text-sm text-dash-muted", render: (r) => r.priority },
     {
       key: "status", header: "Status",
@@ -138,11 +138,11 @@ export default function AdminAffiliateCommissionRulesPage() {
           <div>
             <p className="text-xs font-bold uppercase tracking-wide text-dash-brand">Affiliates</p>
             <h1 className="mt-1 text-2xl font-black text-dash-text">Commission Rules</h1>
-            <p className="mt-1 text-sm text-dash-muted">Configure commission by affiliate, tour, category, or link. Resolved link → affiliate+tour → affiliate → tour → category → global default.</p>
+            <p className="mt-1 text-sm text-dash-muted">Percentage commissions use the approved rate on each affiliate profile. Fixed agreements use the matching rule.</p>
           </div>
           <button type="button" onClick={() => setShowForm((s) => !s)}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-dash-brand px-4 py-2.5 text-sm font-bold text-white hover:bg-dash-brand-hover">
-            <Plus size={15} /> New Rule
+            <Plus size={15} /> New Fixed Rule
           </button>
         </div>
 
@@ -187,23 +187,9 @@ export default function AdminAffiliateCommissionRulesPage() {
                 />
               </div>
               <div>
-                <label className={labelCls}>Commission Type</label>
-                <select value={form.commission_type} onChange={(e) => setForm((f) => ({ ...f, commission_type: e.target.value }))} className={inputCls}>
-                  <option value="percentage">Percentage</option>
-                  <option value="fixed">Fixed</option>
-                </select>
+                <label className={labelCls}>Fixed Amount</label>
+                <input required type="number" min="0" step="0.01" value={form.fixed_amount} onChange={(e) => setForm((f) => ({ ...f, fixed_amount: e.target.value }))} placeholder="e.g. 40" className={inputCls} />
               </div>
-              {form.commission_type === "percentage" ? (
-                <div>
-                  <label className={labelCls}>Percentage</label>
-                  <input value={form.percentage} onChange={(e) => setForm((f) => ({ ...f, percentage: e.target.value }))} placeholder="e.g. 8" className={inputCls} />
-                </div>
-              ) : (
-                <div>
-                  <label className={labelCls}>Fixed Amount</label>
-                  <input value={form.fixed_amount} onChange={(e) => setForm((f) => ({ ...f, fixed_amount: e.target.value }))} placeholder="e.g. 40" className={inputCls} />
-                </div>
-              )}
               <div>
                 <label className={labelCls}>Priority</label>
                 <input type="number" value={form.priority} onChange={(e) => setForm((f) => ({ ...f, priority: e.target.value }))} className={inputCls} />
@@ -237,7 +223,7 @@ export default function AdminAffiliateCommissionRulesPage() {
               totalPages={pagination.totalPages}
               onPageChange={pagination.setPage}
               emptyTitle="No commission rules configured"
-              emptyDescription="Affiliates use their default flat commission rate until a rule is created."
+              emptyDescription="Percentage commissions use the approved affiliate profile rate."
               actions={(r) => (
                 <div className="flex items-center justify-end gap-1.5">
                   <button onClick={() => toggleActive(r)} className="rounded-lg border border-dash-border px-2.5 py-1.5 text-xs font-bold text-dash-body hover:bg-dash-bg-muted">

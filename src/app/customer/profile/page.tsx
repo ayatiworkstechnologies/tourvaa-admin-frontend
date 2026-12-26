@@ -76,6 +76,7 @@ export default function CustomerProfilePage() {
   const initialLast = userParts.slice(1).join(" ") || "";
 
   // Form states initialized cleanly from auth session
+  const [landlineCountry, setLandlineCountry] = useState<CountryCode>();
   const [landline, setLandline] = useState("");
   const [firstName, setFirstName] = useState(initialFirst);
   const [lastName, setLastName] = useState(initialLast);
@@ -224,7 +225,7 @@ export default function CustomerProfilePage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    const normalizedLandline = normalizeLandline(landline, phoneCountryIso);
+    const normalizedLandline = normalizeLandline(landline, landlineCountry ?? phoneCountryIso);
     if (normalizedLandline === undefined) { toast.error(LANDLINE_ERROR); return; }
     if (!firstName.trim() || !lastName.trim()) {
       toast.error("Enter your first and last name.");
@@ -399,15 +400,16 @@ export default function CustomerProfilePage() {
                 {/* Phone Number & Date of Birth */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <CountryPhoneInput
+                    hasLandlineField
                     countryIso={phoneCountryIso}
                     number={phoneNumber}
                     onCountryChange={setPhoneCountryIso}
                     onNumberChange={setPhoneNumber}
                     countryLabel="Mobile country"
-                    label="Phone Number"
+                    label="Mobile Number"
                     helpText="Select country code, then enter the local mobile number."
                   />
-                  <LandlineInput value={landline} onChange={setLandline} />
+                  <LandlineInput country={landlineCountry ?? phoneCountryIso} onCountryChange={setLandlineCountry} value={landline} onChange={setLandline} />
                   <DatePicker
                     value={dob}
                     onChange={setDob}

@@ -81,7 +81,7 @@ const inputCls = "w-full rounded-xl border border-dash-border px-3 py-2.5 text-s
 const labelCls = "mb-1.5 block text-xs font-bold uppercase tracking-wide text-dash-muted";
 
 export default function EarningsPage() {
-  const { code: activeCurrency, formatExact: money } = useCurrency();
+  const { code: activeCurrency, formatRecord: money } = useCurrency();
   const toast = useToast();
   const { confirm, dialog } = useConfirm();
   const [entries, setEntries] = useState<LedgerEntry[]>([]);

@@ -6,7 +6,7 @@ const generate = vi.hoisted(() => vi.fn());
 vi.mock("@/components/common/ModuleWrapper", () => ({ default: ({ children }: { children: ReactNode }) => <>{children}</> }));
 vi.mock("@/components/ui/DataTable", () => ({ default: () => <div>Invoices table</div> }));
 vi.mock("@/hooks/useToast", () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }));
-vi.mock("@/hooks/useCurrency", () => ({ useCurrency: () => ({ formatExact: String }) }));
+vi.mock("@/hooks/useCurrency", () => ({ useCurrency: () => ({ formatRecord: String }) }));
 vi.mock("@/lib/api/services/invoiceService", () => ({
   getInvoices: async () => ({ items: [] }), generateInvoice: generate,
   downloadInvoicePdf: vi.fn(), emailInvoice: vi.fn(), regenerateInvoicePdf: vi.fn(),

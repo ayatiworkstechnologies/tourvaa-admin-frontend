@@ -87,7 +87,7 @@ const publicContactSources = [
 check("public layout loads settings once for all public contact surfaces", publicLayout.includes("<PublicSettingsProvider>") && publicSettings.includes("fetchPublicSettings()"));
 check("public contact surfaces use configured support details", publicContactSources.includes("usePublicSettings") || publicContactSources.includes("ConfiguredSupportEmail"));
 check("public contact surfaces contain no hardcoded Tourvaa contact links", !publicContactSources.includes("mailto:hello@tourvaa.com") && !publicContactSources.includes("mailto:support@tourvaa.com") && !publicContactSources.includes("tel:+919876543210"));
-const contactPage = read("src/app/(public)/contact/page.tsx");
+const contactPage = read("src/app/(public)/contact/page.tsx") + read("src/lib/cms/contact.ts");
 const legalPageLayout = read("src/components/public/LegalPageLayout.tsx");
 check(
   "legal pages return authenticated users to their role dashboard",
@@ -122,7 +122,7 @@ check("legacy seeded contact placeholders are suppressed", publicSettings.includ
 // and links without a code change - PublicFooter fetches and renders them
 // dynamically, with the old hardcoded content kept only as an offline
 // fallback if that fetch fails.
-check("public footer fetches its link sections from the CMS", publicFooter.includes("fetchFooterSections") && publicFooter.includes("activeFooterSections.map") && !publicFooter.includes("aboutSupportLinks") && !publicFooter.includes("aboutCompanyLinks") && !publicFooter.includes("aboutLoginLinks"));
+check("public footer fetches its link sections from the CMS", publicFooter.includes("fetchFooterSections") && publicFooter.includes("displayedFooterSections.map") && publicFooter.includes("activeFooterSections.filter(") && !publicFooter.includes("aboutSupportLinks") && !publicFooter.includes("aboutCompanyLinks") && !publicFooter.includes("aboutLoginLinks"));
 check("country catalogue pages keep the shared header but omit only their marketing footer", publicFooter.includes('usePathname') && publicFooter.includes('pathname.match(/^\\/tours\\/([^/]+)\\/?$/)') && publicFooter.includes('if (isCountryTourListing) return null'));
 check("partner landing pages use complete independently editable public footers", agentPortalLayout.includes("showFooter={false}") && supplierPortalLayout.includes("showFooter={false}") && affiliatePortalLayout.includes("showFooter={false}") && affiliatePortalLanding.includes('portal="affiliate"') && partnerPortalFooter.includes("contentBlockKey") && publicFooter.includes("portalSections") && publicFooter.includes("fetchFooterSections"));
 check(

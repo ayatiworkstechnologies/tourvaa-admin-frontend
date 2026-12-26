@@ -74,6 +74,7 @@ export default function AgencyDetailsTab({ onSaved }: { onSaved?: () => void }) 
   const { refreshSession, logout } = useAuthContext();
 
   // agency form
+  const [landlineCountry, setLandlineCountry] = useState<CountryCode>();
   const [landline, setLandline] = useState("");
   const [form, setForm] = useState<AgencyForm>({
     profile_image: "",
@@ -131,6 +132,7 @@ export default function AgencyDetailsTab({ onSaved }: { onSaved?: () => void }) 
           setPhoneNumber(p.phone.startsWith(dial) ? p.phone.slice(dial.length) : p.phone.replace(/^\+/, ""));
         }
         const bi = (a.business_info ?? {}) as Record<string, unknown>;
+        if (bi.landline) setLandlineCountry(isoForDialCode(String(bi.landline)));
         setLandline(String(bi.landline_display ?? bi.landline ?? ""));
         const primary = Array.isArray(a.contacts) ? a.contacts.find((contact: { is_primary?: boolean }) => contact.is_primary) ?? a.contacts[0] : {};
         if (primary?.phone) {
@@ -167,7 +169,7 @@ export default function AgencyDetailsTab({ onSaved }: { onSaved?: () => void }) 
 
   async function saveAgency(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const normalizedLandline = normalizeLandline(landline, phoneCountryIso);
+    const normalizedLandline = normalizeLandline(landline, landlineCountry ?? phoneCountryIso);
     if (normalizedLandline === undefined) { toast.error(LANDLINE_ERROR); return; }
     if (!e.currentTarget.reportValidity()) return;
     const phone = combinePhone(dialCodeForIso(phoneCountryIso), phoneNumber);
@@ -313,6 +315,7 @@ export default function AgencyDetailsTab({ onSaved }: { onSaved?: () => void }) 
 
           {/* Mobile */}
           <CountryPhoneInput
+            hasLandlineField
             countryIso={phoneCountryIso}
             number={phoneNumber}
             onCountryChange={setPhoneCountryIso}
@@ -320,7 +323,7 @@ export default function AgencyDetailsTab({ onSaved }: { onSaved?: () => void }) 
             required
             helpText={mobileHelp}
           />
-          <LandlineInput value={landline} onChange={setLandline} />
+          <LandlineInput country={landlineCountry ?? phoneCountryIso} onCountryChange={setLandlineCountry} value={landline} onChange={setLandline} />
 
           {/* Address */}
           <label className="block">

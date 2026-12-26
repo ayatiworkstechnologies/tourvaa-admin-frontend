@@ -33,16 +33,13 @@ import { combinePhone, validateEmail } from "@/lib/utils/validators";
 import { dialCodeForIso, phoneValidationError } from "@/lib/utils/phoneCountries";
 import CountryPhoneInput from "@/components/ui/CountryPhoneInput";
 import FormFieldError from "@/components/ui/FormFieldError";
-import OfficesWorldMap, {
-  OFFICES,
-} from "@/components/public/contact/OfficesWorldMap";
+import OfficesWorldMap from "@/components/public/contact/OfficesWorldMap";
 
-interface FaqItem {
-  id: string;
-  category: string;
-  question: string;
-  answer: string;
-}
+import {
+  DEFAULT_HERO, DEFAULT_CHANNELS, DEFAULT_FAQ_HEADING, DEFAULT_FAQS, DEFAULT_FORM,
+  DEFAULT_SUPPORT_CARDS, DEFAULT_PARTNERS, DEFAULT_PARTNERS_HEADING, DEFAULT_OFFICES_HEADING,
+  OFFICES, OFFICE_CONTACT_META, type FaqItem, type OfficeItem, type PartnerItem, type SupportCardItem,
+} from "@/lib/cms/contact";
 
 type ContactFormValues = {
   reservation: "yes" | "no";
@@ -52,93 +49,6 @@ type ContactFormValues = {
   subject: string;
   message: string;
 };
-
-const DEFAULT_FAQS: FaqItem[] = [
-  {
-    id: "booking",
-    category: "RESERVATIONS",
-    question: "How do I book a tour package with Tourvaa?",
-    answer:
-      "Booking with Tourvaa is effortless. Simply browse our curated destinations, select your preferred departure date, choose between small group or private tailor-made options, and complete our secure checkout. You'll receive instant booking confirmation and direct access to your tour operator conversation dashboard.",
-  },
-  {
-    id: "cancellation",
-    category: "CANCELLATION & REFUNDS",
-    question: "What is your cancellation and refund policy?",
-    answer:
-      "You can cancel your booking up to 14 days before your departure date for a full refund. For cancellations made between 7 to 13 days prior, we offer a 50% refund. Unfortunately, cancellations made within 7 days of the tour start date are non-refundable. Please read our detailed Terms & Conditions for specific destination and partner policies.",
-  },
-  {
-    id: "group-discounts",
-    category: "GROUPS & CUSTOM",
-    question: "Are group discounts available for larger bookings?",
-    answer:
-      "Yes! We offer dedicated group pricing for parties of 6 or more travelers. Contact our specialist travel operations team or select the group inquiry option during tour selection for bespoke rates and tailored arrangements.",
-  },
-  {
-    id: "insurance",
-    category: "SAFETY & MEDICAL",
-    question: "Does Tourvaa provide comprehensive travel insurance?",
-    answer:
-      "While our packages include full operational ground support and vetted local tour leaders, comprehensive travel medical insurance is strongly recommended for all journeys. You can easily add comprehensive insurance during checkout or through our accredited travel partners.",
-  },
-  {
-    id: "payment-methods",
-    category: "PAYMENTS",
-    question: "What payment methods do you accept?",
-    answer:
-      "We accept all major credit and debit cards (Visa, MasterCard, American Express), bank wire transfers, and regional payment gateways with 256-bit bank-grade encryption and zero hidden fees.",
-  },
-  {
-    id: "visa-assistance",
-    category: "BORDER & VISAS",
-    question: "Do you offer visa assistance for international tours?",
-    answer:
-      "Yes, our destination teams provide official visa support letters, confirmed itinerary documentation, and tailored entry guidance for your embassy or e-Visa application upon booking confirmation.",
-  },
-];
-
-const OFFICE_CONTACT_META: Record<string, { phone: string; email: string; hours: string; timeZone: string }> = {
-  nz: {
-    phone: "+64 9 887 9200",
-    email: "nz.support@tourvaa.com",
-    hours: "Mon – Fri, 9:00 AM – 5:30 PM NZST",
-    timeZone: "Auckland (UTC+12)",
-  },
-  lk: {
-    phone: "+94 11 234 5670",
-    email: "colombo@tourvaa.com",
-    hours: "Mon – Fri, 9:00 AM – 6:00 PM IST",
-    timeZone: "Colombo (UTC+5:30)",
-  },
-  in: {
-    phone: "+91 44 4890 1200",
-    email: "india.support@tourvaa.com",
-    hours: "Mon – Sat, 9:30 AM – 6:30 PM IST",
-    timeZone: "Chennai (UTC+5:30)",
-  },
-};
-
-const DEFAULT_HERO = {
-  badge_label: "24/7 Global Traveler Concierge",
-  response_time_text: "Response < 2h",
-  heading: "We're Here to Help You Explore the World",
-  subtitle: "Have questions about an upcoming tour, custom private itinerary, or existing reservation? Our global team is available around the clock to support your journey.",
-  background_image: "/images/contact-support-team.png",
-};
-
-type SupportCardItem = {
-  eyebrow?: string;
-  title?: string;
-  description?: string;
-  button_label?: string;
-  button_url?: string;
-};
-const DEFAULT_SUPPORT_CARDS: Required<SupportCardItem>[] = [
-  { eyebrow: "Existing Reservation", title: "Questions About Your Booking?", description: "Connect directly with your verified tour operator through your personal dashboard for real-time itinerary updates, pickup details, and luggage guidance.", button_label: "Manage My Bookings", button_url: "/customer/bookings" },
-  { eyebrow: "Instant Chat Assistance", title: "Chat With Concierge Scout", description: "Chat 24/7 with Scout, our intelligent travel assistant, or connect instantly with a human destination specialist for immediate booking answers.", button_label: "Launch Live Chat", button_url: "" },
-  { eyebrow: "Self-Service Library", title: "Help & Knowledge Base", description: "Browse detailed guides on visas, packing essentials, payment safety, flexible cancellation policies, and partner supplier guidelines.", button_label: "Browse Knowledge Base", button_url: "/help-centre" },
-];
 
 const SUPPLIER_HERO = {
   badge_label: "Tourvaa Supplier Operations",
@@ -160,50 +70,31 @@ const SUPPLIER_FAQS: FaqItem[] = [
   { id: "supplier-documents", category: "VERIFICATION", question: "Where can I upload business documents?", answer: "Open My Profile and select Business Verification to upload or replace licences, insurance, and supporting documents." },
 ];
 
-const DEFAULT_CHANNELS = {
-  badge_text: "Verified Concierge Support",
-  heading: "Get in Touch Directly",
-  subtitle: "Whether you are planning an expedition or have questions regarding an existing booking, our specialists are ready to guide you.",
-  contact_email: "",
-  phone_display: "+64 9 887 9200 (Global Toll-Free)",
-  phone_href: "+6498879200",
-  phone_hint: "Available 24/7 in English, French & Spanish",
-  hours_value: "24 Hours / 7 Days a Week",
-  hours_hint: "Dedicated in-trip emergency dispatch line",
-  guarantee_title: "Traveler Protection Guarantee",
-  guarantee_text: "100% verified operators & encrypted booking protection.",
-};
-
-const DEFAULT_FAQ_HEADING = { eyebrow: "INSTANT ANSWERS", heading: "Frequently Asked Questions", subtitle: "Quick solutions to the most common queries from travelers and partners." };
-
-type PartnerItem = { badge?: string; title?: string; description?: string; image?: string; button_label?: string; button_url?: string };
-const DEFAULT_PARTNERS: Required<PartnerItem>[] = [
-  { badge: "Tour Suppliers", title: "Tour Operators", description: "List Adventures: Apply to join our vetted supplier network and showcase your multi-day expeditions.", image: "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&w=600&q=80", button_label: "Supplier Portal", button_url: "/supplier-portal/login?tab=register" },
-  { badge: "Travel Advisors", title: "Travel Agents", description: "Agent Bookings: Unlock top-tier net rates, commission tracking, and client itinerary builders.", image: "https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=600&q=80", button_label: "Agent Login", button_url: "/agent-portal/login?tab=register" },
-  { badge: "API & Distribution", title: "Enterprise Solutions", description: "Distribution API: Seamlessly connect Tourvaa inventory into your OTAs, airline loyalty, or white-label platforms.", image: "https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&w=600&q=80", button_label: "Explore API Docs", button_url: "/contact#contact-form-section" },
-  { badge: "Press Room", title: "Media & Press", description: "Press Kit & Data: Access travel trend reports, press releases, high-res photography, and executive interviews.", image: "https://images.unsplash.com/photo-1526778548025-fa2f459cd5c1?auto=format&fit=crop&w=600&q=80", button_label: "Brand Assets", button_url: "/about" },
-];
-const DEFAULT_PARTNERS_HEADING = { eyebrow: "PARTNERSHIP CHANNELS", heading: "Dedicated Solutions for Industry Partners", subtitle: "Specialized business portals and rapid support desks for operators, travel agencies, and media." };
-
-type OfficeItem = {
-  office_id?: string;
-  location?: string;
-  address_line1?: string;
-  address_line2?: string;
-  phone?: string;
-  hours?: string;
-  timezone?: string;
-  latitude?: number | string | null;
-  longitude?: number | string | null;
-};
-
-const DEFAULT_OFFICES_HEADING = { eyebrow: "GLOBAL FOOTPRINT", heading: "Our Regional Headquarters", subtitle: "Local knowledge. Worldwide coordination. Select an office below to inspect our regional headquarters and operational contact details." };
-
 // Fetches an admin-editable content block and returns its `data`, falling
 // back to `def` while loading or whenever the block is empty (same pattern
 // as useSectionCopy.ts on the homepage).
 function useContactBlock<T extends Record<string, unknown>>(key: string, def: T): T {
   const [data, setData] = useState<T>(def);
+  const [preview, setPreview] = useState<T | null>(null);
+  useEffect(() => {
+    const target = new URLSearchParams(window.location.search).get("cms_preview");
+    const combined = target === "contact_page_inquiry" && (key === "contact_page_channels" || key === "contact_page_form");
+    if (window.parent === window || (!combined && target !== key)) return;
+    const type = "tourvaa:contact:" + target;
+    const receive = (event: MessageEvent) => {
+      if (event.source !== window.parent || event.origin !== window.location.origin || event.data?.type !== type) return;
+      const values = event.data.data;
+      const fields = combined ? Object.fromEntries(Object.entries(values)
+        .filter(([name]) => name.startsWith("form_") === (key === "contact_page_form"))
+        .map(([name, value]) => [name.replace(/^form_/, ""), value])) : values;
+      setPreview({ ...def, ...fields });
+    };
+    window.addEventListener("message", receive);
+    window.parent.postMessage(type + ":ready", window.location.origin);
+    return () => window.removeEventListener("message", receive);
+    // The section defaults are constant during the lifetime of this page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
   useEffect(() => {
     let active = true;
     fetchContentBlock<T>(key)
@@ -216,7 +107,7 @@ function useContactBlock<T extends Record<string, unknown>>(key: string, def: T)
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  return data;
+  return preview ?? data;
 }
 
 export default function ContactPage({ audience }: { audience?: "supplier" | "agent" } = {}) {
@@ -224,6 +115,13 @@ export default function ContactPage({ audience }: { audience?: "supplier" | "age
   const [isAgentInquiry, setIsAgentInquiry] = useState(false);
   const hero = useContactBlock("contact_page_hero", DEFAULT_HERO);
   const supportCardsBlock = useContactBlock<{ items?: SupportCardItem[] }>("contact_page_support_cards", {});
+  const formBlock = useContactBlock<Record<string, string>>("contact_page_form", {});
+  const copy = { ...DEFAULT_FORM };
+  if (!audience && !isAgentInquiry && !isSupplierInquiry) {
+    for (const key of Object.keys(copy) as (keyof typeof copy)[]) {
+      copy[key] = formBlock[key]?.trim() || DEFAULT_FORM[key];
+    }
+  }
   const channels = useContactBlock("contact_page_channels", DEFAULT_CHANNELS);
   const faqHeading = useContactBlock("contact_page_faqs", { ...DEFAULT_FAQ_HEADING, items: [] as (Partial<FaqItem>)[] });
   const partnersBlock = useContactBlock("contact_page_partners", { ...DEFAULT_PARTNERS_HEADING, items: [] as PartnerItem[] });
@@ -347,18 +245,18 @@ export default function ContactPage({ audience }: { audience?: "supplier" | "age
 
   useEffect(() => {
     register("name", {
-      required: "Enter your full name.",
-      validate: (value) => value.trim().length >= 2 || "Enter at least 2 characters.",
+      required: copy.name_required,
+      validate: (value) => value.trim().length >= 2 || copy.name_short,
     });
     register("email", {
-      required: "Enter your email address.",
-      validate: (value) => validateEmail(value.trim()) || "Enter a valid email address.",
+      required: copy.email_required,
+      validate: (value) => validateEmail(value.trim()) || copy.email_invalid,
     });
     register("message", {
-      required: "Tell us how we can help.",
-      validate: (value) => value.trim().length >= 10 || "Enter at least 10 characters so we can help.",
+      required: copy.message_required,
+      validate: (value) => value.trim().length >= 10 || copy.message_short,
     });
-  }, [register]);
+  }, [register, copy.name_required, copy.name_short, copy.email_required, copy.email_invalid, copy.message_required, copy.message_short]);
 
   useEffect(() => {
     const context = audience ?? new URLSearchParams(window.location.search).get("context");
@@ -408,6 +306,12 @@ export default function ContactPage({ audience }: { audience?: "supplier" | "age
       setFieldError("phone", { type: "validate", message: mobileError });
       return;
     }
+    // The embedded CMS preview should exercise validation and confirmation without sending mail.
+    if (window.parent !== window && new URLSearchParams(window.location.search).has("cms_preview")) {
+      setError("");
+      setSent(true);
+      return;
+    }
     setSubmitting(true);
     setError("");
     try {
@@ -437,7 +341,8 @@ export default function ContactPage({ audience }: { audience?: "supplier" | "age
             <div className="relative min-h-[240px] overflow-hidden sm:min-h-[300px] lg:min-h-0">
               <img
                 src={heroImageSource}
-                alt="Tourvaa travel support team"
+                title={displayHero.badge_label || DEFAULT_HERO.badge_label}
+                alt={displayHero.image_alt || DEFAULT_HERO.image_alt}
                 className="h-full w-full object-cover object-center"
                 onError={() => setHeroImageFailed(true)}
               />
@@ -460,7 +365,7 @@ export default function ContactPage({ audience }: { audience?: "supplier" | "age
                   href="#contact-form-section"
                   className="mt-7 inline-flex items-center gap-2 rounded-xl bg-[#0B1F3A] px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#173862] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B1F3A] focus-visible:ring-offset-2 active:translate-y-px"
                 >
-                  Send a Message
+                  {displayHero.button_label || DEFAULT_HERO.button_label}
                   <ArrowRight size={17} aria-hidden="true" />
                 </a>
               </div>
@@ -592,7 +497,7 @@ export default function ContactPage({ audience }: { audience?: "supplier" | "age
                     </div>
                     <div>
                       <div className="text-xs font-semibold text-white/60">
-                        International Booking Hotline
+                        {displayChannels.phone_label || DEFAULT_CHANNELS.phone_label}
                       </div>
                       <a
                         href={`tel:${displayChannels.phone_href || DEFAULT_CHANNELS.phone_href}`}
@@ -614,7 +519,7 @@ export default function ContactPage({ audience }: { audience?: "supplier" | "age
                     </div>
                     <div>
                       <div className="text-xs font-semibold text-white/60">
-                        Email Support
+                        {displayChannels.email_label || DEFAULT_CHANNELS.email_label}
                       </div>
                       <div className="flex items-center gap-2">
                         <a
@@ -628,7 +533,7 @@ export default function ContactPage({ audience }: { audience?: "supplier" | "age
                           type="button"
                           onClick={handleCopyEmail}
                           className="rounded-md bg-white/15 p-1 text-white/80 hover:bg-white/30 transition"
-                          title="Copy email address"
+                          title={displayChannels.copy_label || DEFAULT_CHANNELS.copy_label}
                         >
                           {emailCopied ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
                         </button>
@@ -644,7 +549,7 @@ export default function ContactPage({ audience }: { audience?: "supplier" | "age
                     </div>
                     <div>
                       <div className="text-xs font-semibold text-white/60">
-                        Live Operations Response
+                        {displayChannels.hours_label || DEFAULT_CHANNELS.hours_label}
                       </div>
                       <div className="text-sm font-bold text-white">
                         {displayChannels.hours_value || DEFAULT_CHANNELS.hours_value}
@@ -676,17 +581,17 @@ export default function ContactPage({ audience }: { audience?: "supplier" | "age
             </div>
 
             {/* Right Column: Embedded Contact Form */}
-            <div className="lg:col-span-7 p-8 sm:p-10">
+            <div id="message-form" className="lg:col-span-7 scroll-mt-24 p-8 sm:p-10">
               {sent ? (
                 <div className="py-12 text-center">
                   <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 shadow-xs">
                     <CheckCircle size={36} />
                   </div>
                   <h3 className="mt-5 text-2xl font-bold text-slate-950 font-heading">
-                    Message Successfully Dispatched!
+                    {copy.success_title}
                   </h3>
                   <p className="mt-2 max-w-md mx-auto text-sm text-slate-600 font-normal leading-relaxed">
-                    Thank you for contacting Tourvaa. A dedicated expedition planner has received your message and will reply to <strong>{form.email}</strong> within 2 hours.
+                    {copy.success_before} <strong>{form.email}</strong> {copy.success_after}
                   </p>
                   <button
                     type="button"
@@ -705,7 +610,7 @@ export default function ContactPage({ audience }: { audience?: "supplier" | "age
                     }}
                     className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#0B1F3A] px-6 py-3 text-xs font-bold text-white shadow-sm hover:bg-slate-800 transition"
                   >
-                    <span>Send Another Inquiry</span>
+                    <span>{copy.again}</span>
                   </button>
                 </div>
               ) : (
@@ -713,10 +618,10 @@ export default function ContactPage({ audience }: { audience?: "supplier" | "age
                   <div className="flex items-center justify-between">
                     <div>
                       <h3 className="text-2xl sm:text-3xl font-bold text-slate-950 font-heading">
-                        {isSupplierInquiry ? "Supplier Registration Support" : isAgentInquiry ? "Agent Support" : "Send Us a Message"}
+                        {isSupplierInquiry ? "Supplier Registration Support" : isAgentInquiry ? "Agent Support" : copy.title}
                       </h3>
                       <p className="mt-1 text-xs sm:text-sm text-slate-500">
-                        {isSupplierInquiry ? "Tell us where you are in registration and our supplier onboarding team will help." : isAgentInquiry ? "Tell us what you need help with and our agent support team will respond." : "Fill in your journey details below and our team will get back to you promptly."}
+                        {isSupplierInquiry ? "Tell us where you are in registration and our supplier onboarding team will help." : isAgentInquiry ? "Tell us what you need help with and our agent support team will respond." : copy.intro}
                       </p>
                     </div>
                   </div>
@@ -732,7 +637,7 @@ export default function ContactPage({ audience }: { audience?: "supplier" | "age
                     {/* Booking Status Radio */}
                     <div className="rounded-xl border border-slate-200/90 bg-slate-50/60 p-3.5">
                       <label className="block text-xs font-bold text-slate-800">
-                        {isSupplierInquiry ? "Do you already have a supplier account?" : isAgentInquiry ? "Do you already have an agent account?" : "Do you have an existing booking reference?"}
+                        {isSupplierInquiry ? "Do you already have a supplier account?" : isAgentInquiry ? "Do you already have an agent account?" : copy.question}
                       </label>
                       <div className="mt-2 flex gap-6 text-xs font-semibold text-slate-700">
                         <label className="flex items-center gap-2 cursor-pointer">
@@ -744,7 +649,7 @@ export default function ContactPage({ audience }: { audience?: "supplier" | "age
                             onChange={() => setValue("reservation", "no")}
                             className="accent-pub-secondary"
                           />
-                          <span>{isSupplierInquiry ? "No, I am registering as a supplier" : isAgentInquiry ? "No, I am applying as an agent" : "No, I am planning a new trip"}</span>
+                          <span>{isSupplierInquiry ? "No, I am registering as a supplier" : isAgentInquiry ? "No, I am applying as an agent" : copy.no}</span>
                         </label>
                         <label className="flex items-center gap-2 cursor-pointer">
                           <input
@@ -755,7 +660,7 @@ export default function ContactPage({ audience }: { audience?: "supplier" | "age
                             onChange={() => setValue("reservation", "yes")}
                             className="accent-pub-secondary"
                           />
-                          <span>{isSupplierInquiry ? "Yes, I need help with my supplier account" : isAgentInquiry ? "Yes, I need help with my agent account" : "Yes, I have an active reservation"}</span>
+                          <span>{isSupplierInquiry ? "Yes, I need help with my supplier account" : isAgentInquiry ? "Yes, I need help with my agent account" : copy.yes}</span>
                         </label>
                       </div>
                     </div>
@@ -764,7 +669,7 @@ export default function ContactPage({ audience }: { audience?: "supplier" | "age
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-xs font-bold text-slate-700">
-                          Full Name <span className="text-red-500">*</span>
+                          {copy.name} <span className="text-red-500">*</span>
                         </label>
                         <input
                           type="text"
@@ -772,7 +677,7 @@ export default function ContactPage({ audience }: { audience?: "supplier" | "age
                           onChange={(e) => { setValue("name", e.target.value, { shouldDirty: true, shouldValidate: true }); clearErrors("name"); }}
                           aria-invalid={Boolean(errors.name)}
                           aria-describedby={errors.name ? "contact-name-error" : undefined}
-                          placeholder="e.g. Alex Henderson"
+                          placeholder={copy.name_hint}
                           className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3.5 text-xs sm:text-sm outline-none focus:border-pub-secondary focus:ring-1 focus:ring-pub-secondary/20 transition"
                         />
                         <FormFieldError id="contact-name-error" message={errors.name?.message} />
@@ -792,10 +697,10 @@ export default function ContactPage({ audience }: { audience?: "supplier" | "age
                           clearErrors("phone");
                           setError("");
                         }}
-                        label="Phone Number"
-                        countryLabel="Select phone country"
-                        placeholder="e.g. 98765 43210"
-                        helpText="Select the country code, then enter the local mobile number."
+                        label={copy.phone}
+                        countryLabel={copy.country_label}
+                        placeholder={copy.phone_hint}
+                        helpText={copy.phone_help}
                         errorMessage={errors.phone?.message}
                       />
                     </div>
@@ -804,7 +709,7 @@ export default function ContactPage({ audience }: { audience?: "supplier" | "age
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-xs font-bold text-slate-700">
-                          Email Address <span className="text-red-500">*</span>
+                          {copy.email} <span className="text-red-500">*</span>
                         </label>
                         <input
                           type="email"
@@ -812,7 +717,7 @@ export default function ContactPage({ audience }: { audience?: "supplier" | "age
                           onChange={(e) => { setValue("email", e.target.value, { shouldDirty: true, shouldValidate: true }); clearErrors("email"); }}
                           aria-invalid={Boolean(errors.email)}
                           aria-describedby={errors.email ? "contact-email-error" : undefined}
-                          placeholder="alex.henderson@example.com"
+                          placeholder={copy.email_hint}
                           className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3.5 text-xs sm:text-sm outline-none focus:border-pub-secondary focus:ring-1 focus:ring-pub-secondary/20 transition"
                         />
                         <FormFieldError id="contact-email-error" message={errors.email?.message} />
@@ -820,7 +725,7 @@ export default function ContactPage({ audience }: { audience?: "supplier" | "age
 
                       <div>
                         <label className="block text-xs font-bold text-slate-700">
-                          Topic / Subject
+                          {copy.topic}
                         </label>
                         <select
                           value={form.subject}
@@ -838,11 +743,11 @@ export default function ContactPage({ audience }: { audience?: "supplier" | "age
                             </>
                           ) : (
                             <>
-                              <option value="General Inquiry">General Question</option>
-                              <option value="Booking Assistance">Booking Assistance</option>
-                              <option value="Custom Group Tour">Custom / Private Group Tour</option>
-                              <option value="Operator Partnership">Operator / Supplier Partnership</option>
-                              <option value="Feedback or Complaint">Feedback / Help Desk</option>
+                              <option value="General Inquiry">{copy.topic_general}</option>
+                              <option value="Booking Assistance">{copy.topic_booking}</option>
+                              <option value="Custom Group Tour">{copy.topic_group}</option>
+                              <option value="Operator Partnership">{copy.topic_partner}</option>
+                              <option value="Feedback or Complaint">{copy.topic_feedback}</option>
                             </>
                           )}
                         </select>
@@ -852,7 +757,7 @@ export default function ContactPage({ audience }: { audience?: "supplier" | "age
                     {/* Message Area */}
                     <div>
                       <label className="block text-xs font-bold text-slate-700">
-                        How Can We Help You? <span className="text-red-500">*</span>
+                        {copy.message} <span className="text-red-500">*</span>
                       </label>
                       <textarea
                         rows={4}
@@ -860,7 +765,7 @@ export default function ContactPage({ audience }: { audience?: "supplier" | "age
                         onChange={(e) => { setValue("message", e.target.value, { shouldDirty: true, shouldValidate: true }); clearErrors("message"); }}
                         aria-invalid={Boolean(errors.message)}
                         aria-describedby={errors.message ? "contact-message-error" : undefined}
-                        placeholder={isSupplierInquiry ? "Tell us about your business, registration stage, documents, or supplier portal question..." : "Tell us about your destination plans, travel dates, or specific questions..."}
+                        placeholder={isSupplierInquiry ? "Tell us about your business, registration stage, documents, or supplier portal question..." : copy.message_hint}
                         className="mt-1.5 w-full rounded-xl border border-slate-200 p-3.5 text-xs sm:text-sm outline-none focus:border-pub-secondary focus:ring-1 focus:ring-pub-secondary/20 transition resize-none"
                       />
                       <FormFieldError id="contact-message-error" message={errors.message?.message} />
@@ -873,11 +778,11 @@ export default function ContactPage({ audience }: { audience?: "supplier" | "age
                       className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0B1F3A] text-xs sm:text-sm font-bold text-white shadow-md hover:bg-slate-800 disabled:opacity-50 transition"
                     >
                       {submitting ? (
-                        "Transmitting inquiry..."
+                        copy.sending
                       ) : (
                         <>
                           <Send size={14} />
-                          <span>{isSupplierInquiry ? "Send Message to Supplier Desk" : "Send Message to Concierge"}</span>
+                          <span>{isSupplierInquiry ? "Send Message to Supplier Desk" : copy.button}</span>
                         </>
                       )}
                     </button>
@@ -960,7 +865,7 @@ export default function ContactPage({ audience }: { audience?: "supplier" | "age
       </section>
 
       {/* ── 5. "How can we help?" 4-Card Partner Hub ── */}
-      <section className="mx-auto max-w-[1380px] px-4 sm:px-6 pt-20 sm:pt-28">
+      <section id="contact-partners" className="mx-auto max-w-[1380px] px-4 sm:px-6 pt-20 sm:pt-28">
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
           <div>
             <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-pub-secondary">
@@ -1154,7 +1059,7 @@ export default function ContactPage({ audience }: { audience?: "supplier" | "age
                     </span>
                     {isSelected && (
                       <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-700">
-                        {office.lat !== null && office.lng !== null ? "Active Pin" : "Selected"}
+                        {office.lat !== null && office.lng !== null ? officesBlock.active_label || DEFAULT_OFFICES_HEADING.active_label : officesBlock.selected_label || DEFAULT_OFFICES_HEADING.selected_label}
                       </span>
                     )}
                   </div>

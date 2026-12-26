@@ -219,7 +219,7 @@ check(
   "admin financial breakdown excludes markup and deducts partner commission from Tourvaa revenue",
   !bookingDetail.includes('label="Tourvaa Markup"') &&
     bookingDetail.includes('label="Tourvaa Gross Revenue"') &&
-    bookingDetail.includes("formatExact(booking.tourvaa_net_revenue, booking.currency)"),
+    bookingDetail.includes("formatDisplayCurrency(booking.tourvaa_net_revenue, financialCurrency)"),
 );
 check(
   "admin can make a customer-requested travel date change with calendar validation",

@@ -14,7 +14,7 @@ const PAGE_SIZE = 10;
 
 export default function InvoicesPage() {
   const toast = useToast();
-  const { formatExact: format } = useCurrency();
+  const { formatRecord: format } = useCurrency();
   const submitLock = useRef(false);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [currentPage, setCurrentPage] = useState(1);

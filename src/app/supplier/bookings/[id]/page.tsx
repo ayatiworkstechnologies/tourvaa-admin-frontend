@@ -1,5 +1,7 @@
 ﻿"use client";
 
+import { bookingCurrencyFormatter } from "@/lib/utils/bookingCurrency";
+import { RecordedPaymentStatus } from "@/components/bookings/RecordedPaymentStatus";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -51,6 +53,8 @@ type BookingAddOn = {
 };
 
 type Booking = {
+  pricing_snapshot?: import("@/lib/utils/bookingCurrency").BookingCurrencySnapshot;
+  report_records?: import("@/lib/api/services/bookingService").RecordedPayments;
   id: number;
   booking_code: string;
   tour_name?: string;
@@ -453,7 +457,10 @@ export default function SupplierBookingDetailPage() {
   const params = useParams();
   const router = useRouter();
   const bookingId = params.id as string;
-  const { format: displayMoney, formatExact: recordedMoney } = useCurrency();
+  const [booking, setBooking] = useState<Booking | null>(null);
+  const currencyDisplay = useCurrency();
+  const recordedMoney = currencyDisplay.formatExact;
+  const displayMoney = bookingCurrencyFormatter(booking?.pricing_snapshot, currencyDisplay);
   const money = (value: string | number | undefined, currency = "USD") => {
     if (value === undefined || value === null) return "-";
     const displayed = displayMoney(value, currency);
@@ -463,7 +470,6 @@ export default function SupplierBookingDetailPage() {
       : <span title={`Recorded settlement amount: ${recorded}`}>{displayed}</span>;
   };
 
-  const [booking, setBooking] = useState<Booking | null>(null);
   const [history, setHistory] = useState<StatusHistory[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -725,6 +731,7 @@ export default function SupplierBookingDetailPage() {
           </button>
         </div>
       </SupplierPageHeader>
+      <RecordedPaymentStatus records={booking.report_records} />
 
       {/* Action banner */}
       <ActionBanner status={booking.booking_status} supplierAcceptanceStatus={booking.supplier_acceptance_status} cancellationTerms={booking.supplier_cancellation_terms} onAction={handleAction} busy={busy} />

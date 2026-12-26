@@ -27,6 +27,9 @@ import { useAuthContext } from "@/providers/AuthProvider";
 import { getApiErrorMessage } from "@/lib/utils/errorHandler";
 import {
   AudienceOption,
+  ReportRecord,
+  saveReportStatus,
+  AudienceBookingDetail,
   AudienceReportDetail,
   AudienceReportRow,
   exportAudienceReport,
@@ -36,9 +39,83 @@ import {
   ReportAudience,
 } from "@/lib/api/services/reportService";
 
+function partyId(row: AudienceReportRow) {
+  return "supplier_id" in row ? row.supplier_id : "agent_id" in row ? row.agent_id :
+    "affiliate_id" in row ? row.affiliate_id : row.customer_id;
+}
+
+function partyName(row: AudienceReportRow) {
+  return "supplier_name" in row ? row.supplier_name : "agent_name" in row ? row.agent_name :
+    "affiliate_name" in row ? row.affiliate_name : row.customer_name;
+}
+
+function reportColumns(audience: ReportAudience): [keyof AudienceReportRow, string][] {
+  if (audience === "supplier") return [
+    ["completed_bookings", "Completed"], ["completed_value", "Completed value"],
+    ["partner_earnings", "Net earnings"], ["supplier_payable", "Net payable on completed bookings"],
+  ];
+  if (audience === "customer") return [["paid", "Paid"], ["pending", "Pending"], ["overdue", "Overdue"]];
+  return [
+    ["paid", audience === "agent" ? "Paid by agent" : "Customer paid"],
+    ["overdue", audience === "agent" ? "Overdue from agent" : "Customer overdue"],
+    ["commission_earned", "Commission earned"], ["commission_paid", "Commission paid"],
+    ["commission_outstanding", "Commission outstanding"], ["commission_overdue", "Commission overdue"],
+  ];
+}
+
+function ReportStatusControl({ booking, audience, party, editable, onSaved }: {
+  booking: AudienceBookingDetail;
+  audience: ReportAudience;
+  party: number;
+  editable: boolean;
+  onSaved: (record: ReportRecord) => void;
+}) {
+  const toast = useToast();
+  const saved = booking.recorded_payment;
+  const [status, setStatus] = useState<ReportRecord["status"]>(saved?.status ?? "pending");
+  const [reference, setReference] = useState(saved?.reference ?? "");
+  const [saving, setSaving] = useState(false);
+  const label = audience === "customer" ? "Payment" : "Payout";
+  async function save() {
+    setSaving(true);
+    try {
+      onSaved(await saveReportStatus(booking.booking_id, audience, party, { status, reference: reference.trim() }));
+      toast.success("Report updated. Transactions and approvals are unchanged.");
+    } catch (reason) {
+      toast.error(getApiErrorMessage(reason) || "Could not record the status.");
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <div className="min-w-44 space-y-1 text-xs">
+      <div>Booking <StatusBadge value={booking.payment_status} /></div>
+      <p>Recorded {label.toLowerCase()} <strong className="capitalize">{saved?.status ?? "—"}</strong></p>
+      {saved && <p className="break-all">{saved.reference}</p>}
+      {editable && <details className="print:hidden">
+        <summary className="cursor-pointer font-bold text-dash-brand">Record {label.toLowerCase()}</summary>
+        <fieldset disabled={saving} className="mt-2 grid gap-2">
+          <p>For reconciliation only. This does not process payments or approve payouts.</p>
+          <select aria-label={label + " status"} className="rounded border p-2" value={status}
+            onChange={(event) => setStatus(event.target.value as ReportRecord["status"])}>
+            <option value="pending">Pending</option><option value="paid">Paid</option><option value="overdue">Overdue</option>
+          </select>
+          <input aria-label="Reference" placeholder="Reference required" className="rounded border p-2" maxLength={128}
+            value={reference} onChange={(event) => setReference(event.target.value)} />
+          <button type="button" className="rounded bg-dash-brand p-2 text-white disabled:opacity-50"
+            disabled={!reference.trim() || (status === saved?.status && reference.trim() === saved.reference)} onClick={save}>
+            {saving ? "Saving…" : "Save record"}
+          </button>
+        </fieldset>
+      </details>}
+    </div>
+  );
+}
+
 const AUDIENCES: Array<{ value: ReportAudience; label: string; description: string; icon: typeof Building2 }> = [
   { value: "supplier", label: "Supplier", description: "Bookings and gross revenue", icon: Building2 },
   { value: "agent", label: "Agent", description: "Sales and commissions", icon: BriefcaseBusiness },
+  { value: "affiliate", label: "Affiliate", description: "Referrals and commissions", icon: WalletCards },
   { value: "customer", label: "Customer", description: "Bookings, spend and pending", icon: Users },
 ];
 
@@ -54,6 +131,12 @@ const AUDIENCE_DETAIL_COPY: Record<ReportAudience, { title: string; valueLabel: 
     valueLabel: "Agent commission earned",
     explanation: "Trace every agent booking from customer value and collection through to earned commission and Tourvaa revenue.",
     flow: ["Agent bookings", "Customer collections", "Agent commission", "Tourvaa revenue"],
+  },
+  affiliate: {
+    title: "Affiliate report",
+    valueLabel: "Affiliate commission earned",
+    explanation: "Review referred bookings, payments and commission by affiliate.",
+    flow: ["Referred bookings", "Collections", "Affiliate commission", "Tourvaa revenue"],
   },
   customer: {
     title: "Customer end-to-end report",
@@ -83,7 +166,9 @@ export default function CreateReportPage() {
     date.setDate(date.getDate() - 30);
     return inputDate(date);
   }, [today]);
-  const { format: money } = useCurrency();
+  const { code, formatExact } = useCurrency();
+  const [reportCurrency, setReportCurrency] = useState(code);
+  const money = (value: string | number) => formatExact(value, reportCurrency);
   const { hasPermission } = useAuthContext();
   const toast = useToast();
   const [audience, setAudience] = useState<ReportAudience>("supplier");
@@ -146,7 +231,8 @@ export default function CreateReportPage() {
     setError("");
     try {
       setDetail(null);
-      setRows(await getAudienceReport(audience, entityId ? Number(entityId) : undefined, startDate, endDate));
+      setRows(await getAudienceReport(audience, entityId ? Number(entityId) : undefined, startDate, endDate, code));
+      setReportCurrency(code);
       setHasRun(true);
       setPage(1);
     } catch (reason) {
@@ -159,14 +245,14 @@ export default function CreateReportPage() {
   }
 
   async function openDetail(row: AudienceReportRow) {
-    const id = "supplier_id" in row ? row.supplier_id : "agent_id" in row ? row.agent_id : row.customer_id;
+    const id = partyId(row);
     setDetailLoading(true);
     setDetailError("");
     setBookingSearch("");
     setBookingStatus("");
-    requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    requestAnimationFrame(() => detailRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" }));
     try {
-      setDetail(await getAudienceReportDetail(audience, id, startDate, endDate));
+      setDetail(await getAudienceReportDetail(audience, id, startDate, endDate, reportCurrency));
     } catch (reason) {
       setDetail(null);
       setDetailError(getApiErrorMessage(reason) || "Could not load the booking-level report. Please try again.");
@@ -179,7 +265,7 @@ export default function CreateReportPage() {
     if (dateError || !hasRun || !canExport) return;
     setExporting(format);
     try {
-      await exportAudienceReport(audience, entityId ? Number(entityId) : undefined, startDate, endDate, format);
+      await exportAudienceReport(audience, entityId ? Number(entityId) : undefined, startDate, endDate, format, reportCurrency);
       toast.success(`${format.toUpperCase()} report downloaded.`);
     } catch (reason) {
       toast.error(getApiErrorMessage(reason) || "Could not export this report.");
@@ -188,16 +274,12 @@ export default function CreateReportPage() {
     }
   }
 
-  const totalBookings = rows.reduce((sum, row) => sum + Number(row.bookings || 0), 0);
-  const totalValue = rows.reduce((sum, row) => sum + Number(row.amount || 0), 0);
-  const totalPending = rows.reduce((sum, row) => sum + Number("pending" in row ? row.pending : "commission_outstanding" in row ? row.commission_outstanding : 0), 0);
-  const approvedRecords = rows.filter((row) => ["approved", "verified"].includes(row.approval_status?.toLowerCase())).length;
   const filteredRows = useMemo(() => {
     const needle = search.trim().toLowerCase();
     return rows
       .filter((row) => {
-        const id = "supplier_id" in row ? row.supplier_id : "agent_id" in row ? row.agent_id : row.customer_id;
-        const name = "supplier_name" in row ? row.supplier_name : "agent_name" in row ? row.agent_name : row.customer_name;
+        const id = partyId(row);
+        const name = partyName(row);
         const matchesSearch = !needle || [id, name, row.code, row.email, row.phone].some((value) => String(value || "").toLowerCase().includes(needle));
         const matchesStatus = !statusFilter || row.status === statusFilter || row.approval_status === statusFilter;
         return matchesSearch && matchesStatus;
@@ -205,11 +287,15 @@ export default function CreateReportPage() {
       .sort((left, right) => {
         if (sortBy === "bookings") return Number(right.bookings) - Number(left.bookings);
         if (sortBy === "amount") return Number(right.amount) - Number(left.amount);
-        const leftName = "supplier_name" in left ? left.supplier_name : "agent_name" in left ? left.agent_name : left.customer_name;
-        const rightName = "supplier_name" in right ? right.supplier_name : "agent_name" in right ? right.agent_name : right.customer_name;
+        const leftName = partyName(left);
+        const rightName = partyName(right);
         return leftName.localeCompare(rightName);
       });
   }, [rows, search, statusFilter, sortBy]);
+  const totalBookings = filteredRows.reduce((sum, row) => sum + Number(row.bookings || 0), 0);
+  const totalValue = filteredRows.reduce((sum, row) => sum + Number(row.amount || 0), 0);
+  const totalPending = filteredRows.reduce((sum, row) => sum + Number(audience === "customer" ? row.pending : row.commission_outstanding), 0);
+  const approvedRecords = filteredRows.filter((row) => ["approved", "verified"].includes(row.approval_status?.toLowerCase())).length;
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
   const visibleRows = filteredRows.slice((page - 1) * pageSize, page * pageSize);
   const availableStatuses = useMemo(() => Array.from(new Set(rows.flatMap((row) => [row.status, row.approval_status]).filter(Boolean))).sort(), [rows]);
@@ -221,8 +307,9 @@ export default function CreateReportPage() {
       return matchesSearch && (!bookingStatus || booking.booking_status === bookingStatus);
     });
   }, [detail, bookingSearch, bookingStatus]);
-  const detailName = detail ? ("supplier_name" in detail.identity ? detail.identity.supplier_name : "agent_name" in detail.identity ? detail.identity.agent_name : detail.identity.customer_name) : "";
+  const detailName = detail ? (partyName(detail.identity)) : "";
   const detailBookingStatuses = detail ? Array.from(new Set(detail.bookings.map((booking) => booking.booking_status))).sort() : [];
+  const columns = reportColumns(audience);
   const detailCopy = AUDIENCE_DETAIL_COPY[audience];
   const partnerEarningsLabel = detailCopy.valueLabel;
 
@@ -235,7 +322,7 @@ export default function CreateReportPage() {
           <div>
             <p className="text-sm font-bold text-dash-brand">Report builder</p>
             <h1 className="mt-1 text-[28px] font-black tracking-tight text-dash-text">Create a focused report</h1>
-            <p className="mt-1 max-w-2xl text-sm text-dash-muted">Select a date range and report group, then view everyone or narrow the result to one record. Portfolio totals are normalized in USD before being shown in your selected display currency; individual booking rows keep their recorded currency.</p>
+            <p className="mt-1 max-w-2xl text-sm text-dash-muted">Select a date range and report group, then view everyone or narrow the result to one record. Booking rows, totals and exports use the currency selected when you generate the report.</p>
           </div>
           {hasRun && <div className="flex flex-wrap gap-2 print:hidden"><button type="button" onClick={() => window.print()} disabled={rows.length === 0} className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-dash-border bg-white px-4 text-sm font-bold text-dash-text transition hover:border-dash-brand hover:text-dash-brand active:translate-y-px disabled:opacity-50"><Printer size={17} /> Print</button>{canExport && (["xlsx", "pdf", "csv"] as const).map((format) => <button key={format} type="button" onClick={() => void download(format)} disabled={Boolean(exporting) || rows.length === 0} className={`inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition active:translate-y-px disabled:opacity-50 ${format === "xlsx" ? "bg-dash-brand text-white hover:bg-dash-brand-hover" : "border border-dash-border bg-white text-dash-text hover:border-dash-brand hover:text-dash-brand"}`}>{exporting === format ? <LoaderCircle className="animate-spin" size={17} /> : <Download size={17} />} {format === "xlsx" ? "Excel" : format.toUpperCase()}</button>)}</div>}
         </div>
@@ -244,7 +331,7 @@ export default function CreateReportPage() {
           <div className="grid border-b border-dash-border-soft lg:grid-cols-[1.15fr_1fr]">
             <div className="p-5 sm:p-6">
               <div className="mb-4 flex items-center gap-2 text-sm font-black text-dash-text"><FileChartColumn size={18} className="text-dash-brand" /> Report group</div>
-              <div className="grid gap-2 sm:grid-cols-3">
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                 {AUDIENCES.map((item) => {
                   const Icon = item.icon;
                   const selected = audience === item.value;
@@ -289,19 +376,19 @@ export default function CreateReportPage() {
         {hasRun && !error && (
           <section className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              {[{ label: `${audience}s included`, value: rows.length }, { label: "Approved / verified", value: approvedRecords }, { label: "Total bookings", value: totalBookings }, { label: "Total booking value", value: money(totalValue) }, ...(audience !== "supplier" ? [{ label: audience === "agent" ? "Commission outstanding" : "Customer pending", value: money(totalPending) }] : [])].map((item) => <div key={item.label} className="rounded-xl border border-dash-border-soft bg-white px-5 py-4"><p className="text-xs font-bold text-dash-muted">{item.label}</p><p className="mt-1 text-2xl font-black text-dash-text">{item.value}</p></div>)}
+              {[{ label: `${audience}s included`, value: filteredRows.length }, { label: "Approved / verified", value: approvedRecords }, { label: "Total bookings", value: totalBookings }, { label: "Total booking value", value: money(totalValue) }, ...(audience !== "supplier" ? [{ label: audience !== "customer" ? "Commission outstanding" : "Customer pending", value: money(totalPending) }] : [])].map((item) => <div key={item.label} className="rounded-xl border border-dash-border-soft bg-white px-5 py-4"><p className="text-xs font-bold text-dash-muted">{item.label}</p><p className="mt-1 text-2xl font-black text-dash-text">{item.value}</p></div>)}
             </div>
             <div className="overflow-hidden rounded-2xl border border-dash-border-soft bg-white">
               <div className="flex flex-col gap-1 border-b border-dash-border-soft px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-                <div><h2 className="font-black text-dash-text">{selectedName || `All ${audience}s`}</h2><p className="text-xs text-dash-muted">Reporting period: {startDate} to {endDate}</p></div>
+                <div><h2 className="font-black text-dash-text">{selectedName || `All ${audience}s`}</h2><p className="text-xs text-dash-muted">Reporting period {startDate} to {endDate} · {reportCurrency}{reportCurrency !== code && " · Run again to use " + code}</p></div>
                 <p className="text-xs font-bold text-dash-muted">{filteredRows.length} of {rows.length} result{rows.length === 1 ? "" : "s"}</p>
               </div>
               {rows.length > 0 && <div className="grid gap-3 border-b border-dash-border-soft bg-dash-bg/40 p-4 sm:grid-cols-[minmax(220px,1fr)_180px_180px] print:hidden"><label className="relative"><span className="sr-only">Search report</span><Search size={16} className="pointer-events-none absolute left-3 top-3 text-dash-subtle" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name, ID, email, phone…" className="h-10 w-full rounded-lg border border-dash-border bg-white pl-9 pr-3 text-sm text-dash-text outline-none focus:border-dash-brand focus:ring-2 focus:ring-blue-100" /></label><select aria-label="Filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="h-10 rounded-lg border border-dash-border bg-white px-3 text-sm font-semibold text-dash-body"><option value="">All statuses</option>{availableStatuses.map((status) => <option key={status} value={status}>{readable(status)}</option>)}</select><select aria-label="Sort report" value={sortBy} onChange={(event) => setSortBy(event.target.value as "name" | "bookings" | "amount")} className="h-10 rounded-lg border border-dash-border bg-white px-3 text-sm font-semibold text-dash-body"><option value="amount">Highest value</option><option value="bookings">Most bookings</option><option value="name">Name A to Z</option></select></div>}
               {rows.length === 0 ? <div className="px-5 py-14 text-center"><p className="font-bold text-dash-text">No report data found</p><p className="mt-1 text-sm text-dash-muted">Try a wider date range or choose All {audience}s.</p></div> : filteredRows.length === 0 ? <div className="px-5 py-12 text-center"><p className="font-bold text-dash-text">No matching rows</p><p className="mt-1 text-sm text-dash-muted">Clear the search or status filter to see the full report.</p></div> : (
-                <div className="overflow-x-auto"><table className="w-full min-w-[1180px] text-left text-sm"><thead className="bg-dash-bg text-xs text-dash-muted"><tr><th className="px-4 py-3 font-bold">ID / Code</th><th className="px-4 py-3 font-bold">Name & contact</th><th className="px-4 py-3 font-bold">Status</th><th className="px-4 py-3 font-bold">Approval</th><th className="px-4 py-3 font-bold">Bookings</th><th className="px-4 py-3 font-bold">Booking value</th>{audience === "agent" && <><th className="px-4 py-3 font-bold">Commission earned</th><th className="px-4 py-3 font-bold">Paid</th><th className="px-4 py-3 font-bold">Outstanding</th></>}{audience === "customer" && <th className="px-4 py-3 font-bold">Pending</th>}<th className="px-4 py-3 text-right font-bold print:hidden">Action</th></tr></thead><tbody className="divide-y divide-dash-border-soft">{visibleRows.map((row) => {
-                  const id = "supplier_id" in row ? row.supplier_id : "agent_id" in row ? row.agent_id : row.customer_id;
-                  const name = "supplier_name" in row ? row.supplier_name : "agent_name" in row ? row.agent_name : row.customer_name;
-                  return <tr key={id} className="align-top hover:bg-dash-bg/60"><td className="px-4 py-4"><p className="font-black text-dash-text">#{id}</p><p className="mt-1 text-xs text-dash-muted">{row.code || "No code"}</p></td><td className="px-4 py-4"><p className="font-bold text-dash-text">{name}</p><p className="mt-1 text-xs text-dash-muted">{row.email || "No email"}</p><p className="mt-0.5 text-xs text-dash-subtle">{row.phone || "No phone"}</p></td><td className="px-4 py-4"><StatusBadge value={row.status || "unknown"} /></td><td className="px-4 py-4"><StatusBadge value={row.approval_status || "pending"} /></td><td className="px-4 py-4 font-semibold text-dash-body">{row.bookings}</td><td className="px-4 py-4 font-bold text-dash-text">{money(row.amount)}</td>{"agent_id" in row && <><td className="px-4 py-4 text-dash-body">{money(row.commission_earned)}</td><td className="px-4 py-4 font-semibold text-emerald-700">{money(row.commission_paid)}</td><td className="px-4 py-4 font-semibold text-amber-700">{money(row.commission_outstanding)}</td></>}{"customer_id" in row && <td className="px-4 py-4 font-semibold text-amber-700">{money(row.pending)}</td>}<td className="px-4 py-4 text-right print:hidden"><button type="button" onClick={() => void openDetail(row)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-dash-border bg-white px-3 text-xs font-black text-dash-brand transition hover:border-dash-brand hover:bg-[#EDF5FF] active:translate-y-px"><Eye size={15} /> View report</button></td></tr>;
+                <div className="overflow-x-auto"><table className="w-full min-w-[1180px] text-left text-sm"><thead className="bg-dash-bg text-xs text-dash-muted"><tr><th className="px-4 py-3 font-bold">ID / Code</th><th className="px-4 py-3 font-bold">Name & contact</th><th className="px-4 py-3 font-bold">Status</th><th className="px-4 py-3 font-bold">Approval</th><th className="px-4 py-3 font-bold">Bookings</th><th className="px-4 py-3 font-bold">Booking value</th>{columns.map(([key, label]) => <th key={key} className="px-4 py-3 font-bold">{label}</th>)}<th className="px-4 py-3 text-right font-bold print:hidden">Action</th></tr></thead><tbody className="divide-y divide-dash-border-soft">{visibleRows.map((row) => {
+                  const id = partyId(row);
+                  const name = partyName(row);
+                  return <tr key={id} className="align-top hover:bg-dash-bg/60"><td className="px-4 py-4"><p className="font-black text-dash-text">#{id}</p><p className="mt-1 text-xs text-dash-muted">{row.code || "No code"}</p></td><td className="px-4 py-4"><p className="font-bold text-dash-text">{name}</p><p className="mt-1 text-xs text-dash-muted">{row.email || "No email"}</p><p className="mt-0.5 text-xs text-dash-subtle">{row.phone || "No phone"}</p></td><td className="px-4 py-4"><StatusBadge value={row.status || "unknown"} /></td><td className="px-4 py-4"><StatusBadge value={row.approval_status || "pending"} /></td><td className="px-4 py-4 font-semibold text-dash-body">{row.bookings}</td><td className="px-4 py-4 font-bold text-dash-text">{money(row.amount)}</td>{columns.map(([key]) => <td key={key} className="px-4 py-4 font-semibold text-dash-body">{key === "completed_bookings" ? row.completed_bookings : money(Number(row[key]))}</td>)}<td className="px-4 py-4 text-right print:hidden"><button type="button" onClick={() => void openDetail(row)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-dash-border bg-white px-3 text-xs font-black text-dash-brand transition hover:border-dash-brand hover:bg-[#EDF5FF] active:translate-y-px"><Eye size={15} /> View report</button></td></tr>;
                 })}</tbody></table></div>
               )}
               {filteredRows.length > pageSize && <div className="flex items-center justify-between border-t border-dash-border-soft px-4 py-3 print:hidden"><p className="text-xs font-semibold text-dash-muted">Page {page} of {totalPages}</p><div className="flex gap-2"><button type="button" onClick={() => setPage((value) => Math.max(1, value - 1))} disabled={page === 1} className="h-9 rounded-lg border border-dash-border px-3 text-xs font-bold text-dash-body disabled:opacity-40">Previous</button><button type="button" onClick={() => setPage((value) => Math.min(totalPages, value + 1))} disabled={page === totalPages} className="h-9 rounded-lg border border-dash-border px-3 text-xs font-bold text-dash-body disabled:opacity-40">Next</button></div></div>}
@@ -316,10 +403,10 @@ export default function CreateReportPage() {
                     <div>
                       <p className="text-xs font-black uppercase tracking-[0.14em] text-dash-brand">{detailCopy.title}</p>
                       <h2 className="mt-1 text-xl font-black text-dash-text">{detailName}</h2>
-                      <p className="mt-1 max-w-3xl text-sm text-dash-muted">{detailCopy.explanation} Reporting period: {startDate} to {endDate}.</p>
+                      <p className="mt-1 max-w-3xl text-sm text-dash-muted">{detailCopy.explanation} Reporting period {startDate} to {endDate} · {reportCurrency}.</p>
                     </div>
                     <div className="flex items-center gap-2 print:hidden">
-                      <Link href={`/admin/${audience}s/${"supplier_id" in detail.identity ? detail.identity.supplier_id : "agent_id" in detail.identity ? detail.identity.agent_id : detail.identity.customer_id}`} className="inline-flex h-10 items-center rounded-lg border border-dash-border bg-white px-3 text-xs font-black text-dash-brand hover:border-dash-brand">Open profile</Link>
+                      <Link href={`/admin/${audience}s/${partyId(detail.identity)}`} className="inline-flex h-10 items-center rounded-lg border border-dash-border bg-white px-3 text-xs font-black text-dash-brand hover:border-dash-brand">Open profile</Link>
                       <button type="button" onClick={() => setDetail(null)} aria-label="Close detailed report" className="grid h-10 w-10 place-items-center rounded-lg border border-dash-border bg-white text-dash-muted hover:border-dash-brand hover:text-dash-brand"><X size={17} /></button>
                     </div>
                   </div>
@@ -357,7 +444,16 @@ export default function CreateReportPage() {
                       <div><h3 className="font-black text-dash-text">Bookings included</h3><p className="text-xs text-dash-muted">{detailBookings.length} of {detail.bookings.length} bookings shown</p></div>
                       <div className="flex flex-col gap-2 sm:flex-row print:hidden"><label className="relative"><span className="sr-only">Search bookings</span><Search size={15} className="absolute left-3 top-3 text-dash-subtle" /><input value={bookingSearch} onChange={(event) => setBookingSearch(event.target.value)} placeholder="Booking, tour or customer" className="h-10 rounded-lg border border-dash-border bg-white pl-9 pr-3 text-sm outline-none focus:border-dash-brand" /></label><select value={bookingStatus} onChange={(event) => setBookingStatus(event.target.value)} className="h-10 rounded-lg border border-dash-border bg-white px-3 text-sm font-semibold text-dash-body"><option value="">All booking statuses</option>{detailBookingStatuses.map((status) => <option key={status} value={status}>{readable(status)}</option>)}</select></div>
                     </div>
-                    {detailBookings.length === 0 ? <div className="border-t border-dash-border-soft px-5 py-10 text-center text-sm text-dash-muted">No bookings match the selected filters.</div> : <div className="overflow-x-auto border-t border-dash-border-soft"><table className="w-full min-w-[1260px] text-left text-sm"><thead className="bg-dash-bg text-xs text-dash-muted"><tr><th className="px-4 py-3">Booking</th><th className="px-4 py-3">Tour & customer</th><th className="px-4 py-3">Travel</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Payment</th><th className="px-4 py-3">Value</th><th className="px-4 py-3">Paid / pending</th><th className="px-4 py-3">{partnerEarningsLabel}</th><th className="px-4 py-3">Tourvaa revenue</th><th className="px-4 py-3 text-right print:hidden">Action</th></tr></thead><tbody className="divide-y divide-dash-border-soft">{detailBookings.map((booking) => <tr key={booking.booking_id} className="hover:bg-dash-bg/50"><td className="px-4 py-4"><p className="font-black text-dash-text">{booking.booking_code}</p><p className="mt-1 text-xs text-dash-muted">{booking.booked_at ? new Date(booking.booked_at).toLocaleDateString() : "Date unavailable"}</p></td><td className="px-4 py-4"><p className="font-bold text-dash-text">{booking.tour_name || "Tour unavailable"}</p><p className="mt-1 text-xs text-dash-muted">{booking.customer_name || "Customer unavailable"}</p></td><td className="px-4 py-4"><p className="font-semibold text-dash-body">{booking.travel_date ? new Date(booking.travel_date).toLocaleDateString() : "Not scheduled"}</p><p className="mt-1 text-xs text-dash-muted">{booking.travellers} traveller{booking.travellers === 1 ? "" : "s"}</p></td><td className="px-4 py-4"><StatusBadge value={booking.booking_status} /></td><td className="px-4 py-4"><StatusBadge value={booking.payment_status} /></td><td className="px-4 py-4 font-black text-dash-text">{booking.currency} {Number(booking.booking_value).toLocaleString()}</td><td className="px-4 py-4"><p className="font-semibold text-emerald-700">{booking.currency} {Number(booking.paid).toLocaleString()}</p><p className="mt-1 text-xs font-semibold text-amber-700">Pending {booking.currency} {Number(booking.pending).toLocaleString()}</p></td><td className="px-4 py-4 font-bold text-dash-body">{booking.currency} {Number(booking.partner_earnings).toLocaleString()}</td><td className="px-4 py-4 font-bold text-dash-body">{booking.currency} {Number(booking.tourvaa_revenue).toLocaleString()}</td><td className="px-4 py-4 text-right print:hidden"><Link href={`/admin/bookings/${booking.booking_id}`} className="inline-flex h-9 items-center rounded-lg border border-dash-border px-3 text-xs font-black text-dash-brand hover:border-dash-brand">Open booking</Link></td></tr>)}</tbody></table></div>}
+                    {detailBookings.length === 0 ? <div className="border-t border-dash-border-soft px-5 py-10 text-center text-sm text-dash-muted">No bookings match the selected filters.</div> : <div className="overflow-x-auto border-t border-dash-border-soft"><table className="w-full min-w-[1260px] text-left text-sm"><thead className="bg-dash-bg text-xs text-dash-muted"><tr><th className="px-4 py-3">Booking</th><th className="px-4 py-3">Tour & customer</th><th className="px-4 py-3">Travel</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Value</th><th className="px-4 py-3">Paid / pending</th><th className="px-4 py-3">{partnerEarningsLabel}</th><th className="px-4 py-3">Payment</th><th className="px-4 py-3">Tourvaa revenue</th><th className="px-4 py-3 text-right print:hidden">Action</th></tr></thead><tbody className="divide-y divide-dash-border-soft">{detailBookings.map((booking) => <tr key={booking.booking_id} className="hover:bg-dash-bg/50"><td className="px-4 py-4"><p className="font-black text-dash-text">{booking.booking_code}</p><p className="mt-1 text-xs text-dash-muted">{booking.booked_at ? new Date(booking.booked_at).toLocaleDateString() : "Date unavailable"}</p></td><td className="px-4 py-4"><p className="font-bold text-dash-text">{booking.tour_name || "Tour unavailable"}</p><p className="mt-1 text-xs text-dash-muted">{booking.customer_name || "Customer unavailable"}</p></td><td className="px-4 py-4"><p className="font-semibold text-dash-body">{booking.travel_date ? new Date(booking.travel_date).toLocaleDateString() : "Not scheduled"}</p><p className="mt-1 text-xs text-dash-muted">{booking.travellers} traveller{booking.travellers === 1 ? "" : "s"}</p></td><td className="px-4 py-4"><StatusBadge value={booking.booking_status} /></td><td className="px-4 py-4 font-black text-dash-text">{money(booking.booking_value)}</td><td className="px-4 py-4"><p className="font-semibold text-emerald-700">{money(booking.paid)}</p><p className="mt-1 text-xs font-semibold text-amber-700">Pending {money(booking.pending)}</p></td><td className="px-4 py-4 font-bold text-dash-body">{money(booking.partner_earnings)}{booking.commission_capped && <span className="block text-xs text-amber-800">Commission cap applied</span>}</td>
+                      <td className="px-4 py-4">
+                        <ReportStatusControl booking={booking} audience={audience} party={partyId(detail.identity)}
+                          editable={hasPermission("reports.admin")} onSaved={(record) => {
+                            setDetail((previous) => previous && previous.identity === detail.identity ? {
+                              ...previous, bookings: previous.bookings.map((item) => item.booking_id === booking.booking_id
+                                ? { ...item, recorded_payment: record } : item),
+                            } : previous);
+                          }} />
+                      </td><td className="px-4 py-4 font-bold text-dash-body">{money(booking.tourvaa_revenue)}</td><td className="px-4 py-4 text-right print:hidden"><Link href={`/admin/bookings/${booking.booking_id}`} className="inline-flex h-9 items-center rounded-lg border border-dash-border px-3 text-xs font-black text-dash-brand hover:border-dash-brand">Open booking</Link></td></tr>)}</tbody></table></div>}
                   </div>
                 </div>
               )}

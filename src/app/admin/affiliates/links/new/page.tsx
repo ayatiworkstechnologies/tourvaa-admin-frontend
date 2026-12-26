@@ -38,7 +38,6 @@ export default function NewAffiliateLinkPage() {
   const [utmCampaign, setUtmCampaign] = useState("");
 
   const [useOverride, setUseOverride] = useState(false);
-  const [commissionType, setCommissionType] = useState<"percentage" | "fixed">("percentage");
   const [commissionValue, setCommissionValue] = useState("");
 
   const [attributionModel, setAttributionModel] = useState("last_click");
@@ -102,9 +101,9 @@ export default function NewAffiliateLinkPage() {
         utm_medium: utmMedium.trim() || null,
         utm_campaign: utmCampaign.trim() || null,
         custom_alias: customAlias.trim() || null,
-        commission_type_override: useOverride ? commissionType : null,
-        commission_percentage_override: useOverride && commissionType === "percentage" ? commissionValue : null,
-        commission_fixed_override: useOverride && commissionType === "fixed" ? commissionValue : null,
+        commission_type_override: useOverride ? "fixed" : null,
+        commission_percentage_override: null,
+        commission_fixed_override: useOverride ? commissionValue : null,
         attribution_model: attributionModel,
         attribution_window_days: attributionWindow,
       });
@@ -195,25 +194,18 @@ export default function NewAffiliateLinkPage() {
             <h2 className="font-bold text-dash-text">Commission</h2>
             <label className="flex items-center gap-2 text-xs font-bold text-dash-muted">
               <input type="checkbox" checked={useOverride} onChange={(e) => setUseOverride(e.target.checked)} />
-              Override default commission
+              Use a fixed commission
             </label>
           </div>
           {useOverride && (
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className={labelCls}>Type</label>
-                <select value={commissionType} onChange={(e) => setCommissionType(e.target.value as "percentage" | "fixed")} className={inputCls}>
-                  <option value="percentage">Percentage</option>
-                  <option value="fixed">Fixed</option>
-                </select>
-              </div>
-              <div>
-                <label className={labelCls}>Value</label>
-                <input value={commissionValue} onChange={(e) => setCommissionValue(e.target.value)} placeholder={commissionType === "percentage" ? "8" : "40"} className={inputCls} />
+                <label className={labelCls}>Fixed amount</label>
+                <input value={commissionValue} onChange={(e) => setCommissionValue(e.target.value)} placeholder="40" className={inputCls} />
               </div>
             </div>
           )}
-          {!useOverride && <p className="text-sm text-dash-muted">Uses the affiliate&apos;s default rate or the applicable commission rule.</p>}
+          {!useOverride && <p className="text-sm text-dash-muted">Percentage commissions use the approved rate on the affiliate profile.</p>}
         </section>
 
         <section className="rounded-xl border border-dash-border bg-white p-5 shadow-sm">

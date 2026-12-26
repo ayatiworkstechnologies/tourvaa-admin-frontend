@@ -5,45 +5,7 @@ import DottedMap from "dotted-map/without-countries";
 import officeMapData from "./officeMapData.json";
 import styles from "./OfficesWorldMap.module.css";
 
-export interface OfficeLocation {
-  id: string;
-  country: string;
-  city: string;
-  addressLine1: string;
-  addressLine2: string;
-  lat: number;
-  lng: number;
-}
-
-export const OFFICES: OfficeLocation[] = [
-  {
-    id: "nz",
-    country: "New Zealand",
-    city: "Auckland",
-    addressLine1: "Level 3, 28 Harbour View Road",
-    addressLine2: "Auckland 1010, New Zealand",
-    lat: -36.8485,
-    lng: 174.7633,
-  },
-  {
-    id: "lk",
-    country: "Sri Lanka",
-    city: "Colombo",
-    addressLine1: "Level 2, 45 Lotus Avenue",
-    addressLine2: "Colombo 00300, Sri Lanka",
-    lat: 6.9271,
-    lng: 79.8612,
-  },
-  {
-    id: "in",
-    country: "India",
-    city: "Chennai",
-    addressLine1: "Suite 204, 18 Green Park Road",
-    addressLine2: "Chennai, Tamil Nadu 600028, India",
-    lat: 13.0827,
-    lng: 80.2707,
-  },
-];
+export { OFFICES, type OfficeLocation } from "@/lib/cms/contact";
 
 // Use the same projection for land and office pins, with padding in the SVG.
 const map = new DottedMap({ map: { ...officeMapData, grid: "diagonal", projection: { name: "equirectangular" } } });

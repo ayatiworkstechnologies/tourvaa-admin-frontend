@@ -2,6 +2,12 @@
 .github
 .next
 node_modules
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/.env
+**/.env.*
 coverage
 playwright-report
 test-results

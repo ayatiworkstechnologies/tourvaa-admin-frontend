@@ -1,5 +1,5 @@
 "use client";
-import LegalPageLayout, { type LegalSection } from "@/components/public/LegalPageLayout";
+import LegalPageLayout, { PolicySupportOverride, type LegalSection } from "@/components/public/LegalPageLayout";
 import { useContentBlock } from "@/hooks/useContentBlock";
 import TermsPage from "@/app/(public)/terms/page";
 import PrivacyPage from "@/app/(public)/privacy-policy/page";
@@ -15,13 +15,21 @@ export default function PartnerLegalPage({ page, title }: { page: PartnerPolicyP
   const block = useContentBlock<{ items?: LegalClause[] }>(`${key}_sections`, {});
   const draft = useLegalDraftPreview(page);
   const items = draft ?? block.items;
-  if (!items?.length) return <><div className="bg-blue-50 px-4 py-3 text-center text-sm text-blue-900">The general Tourvaa policy is shown while the {title} is being prepared.</div>{page.endsWith("terms") ? <TermsPage /> : <PrivacyPage />}</>;
+  if (!items?.length) return (
+    <PolicySupportOverride.Provider value={hero}>
+      <div className="bg-blue-50 px-4 py-3 text-center text-sm text-blue-900">
+        The general Tourvaa policy is shown while the {title} is being prepared.
+      </div>
+      {page.endsWith("terms") ? <TermsPage /> : <PrivacyPage />}
+    </PolicySupportOverride.Provider>
+  );
   const sections: LegalSection[] = items.map((item, index) => ({
     id: `section-${index + 1}`, number: index + 1, label: item.title || `Section ${index + 1}`,
     body: <LegalBody value={item.body ?? ""} />,
   }));
   const { lastUpdated, policyVersion } = legalPolicyMetadata(hero);
   return <LegalPageLayout
+    support={hero}
     showStandard={false}
     lastUpdated={lastUpdated ?? null}
     policyVersion={policyVersion ?? null}

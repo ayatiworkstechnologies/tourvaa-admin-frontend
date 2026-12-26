@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   LuBookOpen as BookOpen,
@@ -16,6 +16,9 @@ import {
 } from "react-icons/lu";
 import { useAuthContext } from "@/providers/AuthProvider";
 import { getDashboardPath } from "@/lib/utils/dashboardPath";
+import type { LegalPolicyMetadata } from "@/lib/cms/legalPages";
+
+export const PolicySupportOverride = createContext<LegalPolicyMetadata | null>(null);
 
 export type LegalSection = {
   id: string;
@@ -47,6 +50,7 @@ export default function LegalPageLayout({
   policyVersion = "2.4",
   showStandard = true,
   helpCentre,
+  support: pageSupport,
 }: {
   eyebrow?: string;
   title: string;
@@ -56,9 +60,12 @@ export default function LegalPageLayout({
   lastUpdated?: string | null;
   policyVersion?: string | null;
   showStandard?: boolean;
+  support?: LegalPolicyMetadata;
   helpCentre?: { search: ReactNode; support: ReactNode };
 }) {
   const { isLoggedIn, user } = useAuthContext();
+  const override = useContext(PolicySupportOverride);
+  const support = override ? { ...pageSupport, ...override } : pageSupport;
   const [activeId, setActiveId] = useState(sections[0]?.id ?? "");
   const [searchQuery, setSearchQuery] = useState("");
   const [copied, setCopied] = useState(false);
@@ -411,20 +418,19 @@ export default function LegalPageLayout({
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5">
                 <div>
                   <h3 className="text-lg font-bold text-white">
-                    Need Clarification on This Policy?
+                    {support?.support_title || "Need Clarification on This Policy?"}
                   </h3>
                   <p className="mt-1 text-xs sm:text-sm text-white/80 font-normal">
-                    Our compliance &amp; legal counsel is available to assist
-                    travelers and partners with questions.
+                    {support?.support_message || "Our compliance & legal counsel is available to assist travelers and partners with questions."}
                   </p>
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
                   <Link
-                    href="/contact"
+                    href={support?.support_link && /^(?:\/(?![\/\\])|https:\/\/)[^\s\\]*$/.test(support.support_link) ? support.support_link : "/contact"}
                     className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-slate-900 shadow-sm hover:bg-slate-100 transition"
                   >
                     <Mail size={14} />
-                    <span>Contact Team</span>
+                    <span>{support?.support_label || "Contact Team"}</span>
                   </Link>
                 </div>
               </div>

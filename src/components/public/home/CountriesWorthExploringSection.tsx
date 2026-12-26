@@ -134,29 +134,16 @@ export default function CountriesWorthExploringSection({
     async function loadCountries() {
       try {
         const [countryResult, destinationResult] = await Promise.allSettled([
-          fetchPublicCountries(),
-          fetchPopularDestinations(),
+          fetchPublicCountries(true),
+          fetchPopularDestinations(true),
         ]);
 
         if (!active) return;
 
-        if (
-          countryResult.status === "fulfilled" &&
-          countryResult.value.length
-        ) {
-          const cmsDestinations =
-            destinationResult.status === "fulfilled"
-              ? destinationResult.value
-              : [];
-          const topCountries = topDestinationsFromCountries(
-            countryResult.value,
-            cmsDestinations,
-            6,
-          );
-          if (topCountries.length) {
-            setCountries(topCountries);
-          }
-        }
+        const available = countryResult.status === "fulfilled" ? countryResult.value : [];
+        const cards = destinationResult.status === "fulfilled" ? destinationResult.value : [];
+        const topCountries = topDestinationsFromCountries(available, cards, cards.length || available.length);
+        if (topCountries.length) setCountries(topCountries);
       } catch {
         // graceful fallback
       } finally {
@@ -187,7 +174,10 @@ export default function CountriesWorthExploringSection({
     const firstCard = el.querySelector<HTMLElement>("[data-country-card]");
     const gap = 20;
     const step = firstCard ? firstCard.offsetWidth + gap : 320;
-    smoothScrollTo(el, el.scrollLeft + direction * step);
+    const end = el.scrollWidth - el.clientWidth;
+    const target = direction > 0 && el.scrollLeft >= end - 2 ? 0
+      : direction < 0 && el.scrollLeft <= 2 ? end : el.scrollLeft + direction * step;
+    smoothScrollTo(el, target);
   };
 
   return (

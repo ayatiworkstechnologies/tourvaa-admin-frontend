@@ -8,16 +8,13 @@ import {
   LuArrowLeft as ArrowLeft,
   LuBriefcase as Briefcase,
   LuCalculator as Calculator,
-  LuCheck as Check,
   LuCircleCheckBig as CheckCircle2,
   LuCoins as Coins,
-  LuEye as Eye,
   LuFileCheck2 as FileText,
   LuLink as LinkIcon,
   LuPercent as Percent,
   LuPlus as Plus,
   LuReceipt as Receipt,
-  LuX as X,
   LuCircleX as XCircle,
 } from "react-icons/lu";
 
@@ -29,12 +26,10 @@ import ModuleWrapper from "@/components/common/ModuleWrapper";
 import Loader from "@/components/ui/Loader";
 import StatusBadge from "@/components/operations/StatusBadge";
 import DataTable, { DataTableColumn } from "@/components/ui/DataTable";
-import { openPrivateDocument } from "@/lib/api/services/privateDocumentService";
 import {
   approveReviewRecord,
   getReviewRecord,
   rejectReviewRecord,
-  reviewAffiliateDocument,
   ReviewRecord,
   updateAffiliateApiLink,
   updateReviewRecord,
@@ -55,12 +50,11 @@ import { useAuthContext } from "@/providers/AuthProvider";
 import { useToast } from "@/hooks/useToast";
 
 type DetailValue = string | number | boolean | null | undefined;
-type AffiliateDocument = { id?: number; document_type?: string; document_name?: string; status?: string; uploaded_at?: string; mime_type?: string; rejection_reason?: string; file_url?: string; file_path?: string };
 
 const PROFILE_TABS = [
+  { key: "profile" as const, label: "Profile Details", icon: FileText },
   { key: "marketing" as const, label: "Marketing Info", icon: Briefcase },
   { key: "invoicing" as const, label: "Invoicing", icon: Receipt },
-  { key: "documents" as const, label: "Documents", icon: FileText },
 ];
 
 const PERFORMANCE_TABS = [
@@ -128,9 +122,8 @@ export default function AffiliateDetailPage() {
   const [record, setRecord] = useState<ReviewRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [modal, setModal] = useState<"reject" | "api" | "reject-document" | null>(null);
-  const [reviewDocumentId, setReviewDocumentId] = useState<number | null>(null);
-  const [profileTab, setProfileTab] = useState<"marketing" | "invoicing" | "documents">("marketing");
+  const [modal, setModal] = useState<"reject" | "api" | null>(null);
+  const [profileTab, setProfileTab] = useState<typeof PROFILE_TABS[number]["key"]>("profile");
   const [performanceTab, setPerformanceTab] = useState<"links" | "clicks" | "conversions" | "payouts">("links");
 
   const [links, setLinks] = useState<AffiliateLink[]>([]);
@@ -160,7 +153,7 @@ export default function AffiliateDetailPage() {
   const [rateError, setRateError] = useState("");
 
   const [calcAmount, setCalcAmount] = useState("");
-  const [calcResult, setCalcResult] = useState<{ gross_amount: string; commission_amount: string; commission_percentage: string | null } | null>(null);
+  const [calcResult, setCalcResult] = useState<{ gross_amount: string; commission_amount: string; amount_after_commission?: string; commission_percentage: string | null } | null>(null);
   const [calcLoading, setCalcLoading] = useState(false);
 
   const approvalStatus = String(record?.approval_status || "").toLowerCase();
@@ -171,7 +164,6 @@ export default function AffiliateDetailPage() {
   const canApprove = hasPermission("affiliates.approve") && !isApproved && !isBlocked;
   const canReject = hasPermission("affiliates.reject") && !isRejected && !isBlocked;
   const canCommercial = hasPermission("affiliates.manage_api_link");
-  const canReviewDocuments = hasPermission("affiliates.approve") || hasPermission("affiliates.reject");
 
   const requestIdRef = useRef(0);
 
@@ -213,25 +205,6 @@ export default function AffiliateDetailPage() {
     } finally {
       setSaving(false);
     }
-  };
-
-  const viewDocument = async (documentId: number) => {
-    try {
-      await openPrivateDocument("affiliate", documentId);
-    } catch {
-      toast.error("Could not open affiliate document.");
-    }
-  };
-
-  const approveDocument = (documentId: number) =>
-    void run(() => reviewAffiliateDocument(id, documentId, { status: "approved" }), "Document approved.");
-
-  const rejectDocument = (payload: Record<string, string | number>) => {
-    if (reviewDocumentId === null) return;
-    void run(
-      () => reviewAffiliateDocument(id, reviewDocumentId, { status: "rejected", rejection_reason: String(payload.rejection_reason || "") }),
-      "Document rejected and re-upload requested."
-    );
   };
 
   async function saveCommissionRate() {
@@ -314,14 +287,12 @@ export default function AffiliateDetailPage() {
     }).finally(() => setPerformanceLoading(false));
   }, [id, fetchLinks, fetchClicks, fetchConversions, fetchPayouts]);
 
-  const documents = (record?.documents ?? []) as AffiliateDocument[];
 
   const checks = useMemo(() => [
     { label: "Profile", done: Boolean(record?.name && record?.business_type && record?.country_name) },
     { label: "Marketing Info", done: Boolean(record?.marketing_info && Object.values(record.marketing_info).some(Boolean)) },
     { label: "Invoicing", done: Boolean(record?.invoicing && Object.values(record.invoicing).some(Boolean)) },
-    { label: "Documents", done: documents.length > 0 },
-  ], [record, documents.length]);
+  ], [record]);
 
   const linkColumns: DataTableColumn<AffiliateLink>[] = [
     { key: "no", header: "No", className: "w-20 font-bold text-dash-muted", render: (_row, index) => (linksPage - 1) * PAGE_SIZE + index + 1 },
@@ -401,10 +372,10 @@ export default function AffiliateDetailPage() {
               <div className="flex items-center gap-3">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F3E8FD] text-[#7E22CE]"><Percent size={18} /></span>
                 <div>
-                  <p className="text-xs font-bold uppercase text-dash-subtle">Base Commission Rate</p>
+                  <p className="text-xs font-bold uppercase text-dash-subtle">Approved Commission Rate</p>
                   <p className="mt-1 text-lg font-black text-dash-text">{record.commission_percentage ?? "0"}%</p>
                   <p className="mt-1 text-xs text-dash-muted">
-                    Used when no more specific commission rule matches.{" "}
+                    Applied to the storefront checkout total after discounts, including add-ons and fees.{" "}
                     {maxCommissionRate !== null && <>Platform maximum: <strong>{maxCommissionRate}%</strong>.</>}
                   </p>
                 </div>
@@ -425,7 +396,7 @@ export default function AffiliateDetailPage() {
               <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase text-dash-subtle"><Calculator size={13} /> Commission Calculator</p>
               <div className="flex flex-wrap items-end gap-2">
                 <label>
-                  <span className="mb-1 block text-xs font-bold uppercase text-dash-subtle">Booking amount</span>
+                  <span className="mb-1 block text-xs font-bold uppercase text-dash-subtle">Storefront total after discounts</span>
                   <input type="number" min={0} step="0.01" value={calcAmount} onChange={(e) => setCalcAmount(e.target.value)} className="w-40 rounded-xl border border-dash-border px-3 py-2.5 text-sm outline-none focus:border-dash-brand focus:ring-4 focus:ring-dash-brand/10" />
                 </label>
                 <button type="button" onClick={() => void runCommissionCalculator()} disabled={calcLoading} className="rounded-xl border border-dash-border px-4 py-2.5 text-xs font-bold text-dash-body transition-colors hover:bg-dash-bg disabled:cursor-not-allowed disabled:opacity-60">{calcLoading ? "Calculating..." : "Calculate"}</button>
@@ -433,6 +404,7 @@ export default function AffiliateDetailPage() {
                   <p className="text-sm text-dash-body">
                     Tourvaa would pay <strong className="text-emerald-700">{calcResult.commission_amount}</strong>
                     {calcResult.commission_percentage ? ` (${calcResult.commission_percentage}%)` : ""} on a {calcResult.gross_amount} booking.
+                    {calcResult.amount_after_commission && <> After commission <strong>{calcResult.amount_after_commission}</strong>.</>}
                   </p>
                 )}
               </div>
@@ -458,51 +430,18 @@ export default function AffiliateDetailPage() {
                 >
                   <tab.icon size={16} />
                   {tab.label}
-                  {tab.key === "documents" && (
-                    <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${profileTab === "documents" ? "bg-white text-[#7E22CE]" : "bg-[#F0F3F8] text-dash-subtle"}`}>{documents.length}</span>
-                  )}
                 </button>
               ))}
             </div>
 
             <div className="p-6">
+              {profileTab === "profile" && <KeyValueList data={{
+                name: record.name, business_type: record.business_type, email: record.email,
+                phone: record.phone, landline: record.landline, website: record.website_url,
+                country: record.country_name, city: record.city_name,
+              }} empty="No profile information submitted yet." />}
               {profileTab === "marketing" && <KeyValueList data={record.marketing_info} empty="No marketing information submitted yet." />}
               {profileTab === "invoicing" && <KeyValueList data={record.invoicing} empty="No invoicing information submitted yet." />}
-              {profileTab === "documents" && (
-                documents.length === 0 ? (
-                  <p className="rounded-lg bg-dash-bg p-4 text-sm font-semibold text-dash-muted">No documents uploaded yet.</p>
-                ) : (
-                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                    {documents.map((doc, index) => (
-                      <div key={doc.id ?? index} className="rounded-xl border border-dash-border p-4">
-                        <div className="mb-3 flex items-center justify-between gap-3">
-                          <div className="flex items-center gap-2">
-                            <FileText size={16} className="text-dash-brand" />
-                            <p className="text-sm font-bold text-dash-text">{valueText(doc.document_name || doc.document_type)}</p>
-                          </div>
-                          <StatusBadge value={String(doc.status || "pending")} />
-                        </div>
-                        {doc.rejection_reason && (
-                          <p className="mb-3 rounded-lg bg-red-50 p-2 text-xs font-semibold text-red-600">{doc.rejection_reason}</p>
-                        )}
-                        <div className="flex flex-wrap items-center gap-2">
-                          {(doc.file_url || doc.file_path) && doc.id !== undefined && (
-                            <button type="button" onClick={() => void viewDocument(doc.id!)} className="inline-flex items-center gap-2 rounded-lg border border-dash-border px-3 py-2 text-xs font-bold text-[#7E22CE] hover:bg-[#F3E8FD]">
-                              <Eye size={14} /> View document
-                            </button>
-                          )}
-                          {canReviewDocuments && doc.status !== "approved" && doc.id !== undefined && (
-                            <button type="button" onClick={() => approveDocument(doc.id!)} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700"><Check size={14} />Accept</button>
-                          )}
-                          {canReviewDocuments && doc.status !== "rejected" && doc.id !== undefined && (
-                            <button type="button" onClick={() => { setReviewDocumentId(doc.id!); setModal("reject-document"); }} className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50"><X size={14} />Reject</button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )
-              )}
             </div>
           </section>
 
@@ -546,7 +485,6 @@ export default function AffiliateDetailPage() {
 
           <ActionModal open={modal === "reject"} title="Reject affiliate" saving={saving} submitLabel="Reject" onClose={() => setModal(null)} onSubmit={(payload) => void run(() => rejectReviewRecord("affiliates", id, { rejection_reason: String(payload.rejection_reason || ""), admin_comments: String(payload.admin_comments || "") }), "Affiliate rejected.")} fields={[{ name: "rejection_reason", label: "Rejection reason" }, { name: "admin_comments", label: "Admin comments", type: "textarea" }]} />
           <ActionModal open={modal === "api"} title="Set API link" saving={saving} submitLabel="Save" onClose={() => setModal(null)} onSubmit={(payload) => void run(() => updateAffiliateApiLink(id, String(payload.api_link || "")), "API link updated.")} fields={[{ name: "api_link", label: "API link" }]} />
-          <ActionModal open={modal === "reject-document"} title="Reject affiliate document" saving={saving} submitLabel="Reject and request re-upload" onClose={() => { setModal(null); setReviewDocumentId(null); }} onSubmit={rejectDocument} fields={[{ name: "rejection_reason", label: "Reason and re-upload instructions", type: "textarea" }]} />
         </div>
       ) : (
         <section className="rounded-xl border border-dash-border bg-white p-10 text-center text-dash-muted">Affiliate not found.</section>

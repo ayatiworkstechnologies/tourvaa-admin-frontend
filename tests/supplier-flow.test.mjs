@@ -4,7 +4,8 @@ import { dirname, resolve } from "path";
 import { fileURLToPath } from "url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const read = (path) => readFileSync(resolve(root, path), "utf8");
+// Normalise CRLF so multi-line needles match regardless of the checkout's line endings.
+const read = (path) => readFileSync(resolve(root, path), "utf8").replace(/\r\n/g, "\n");
 const backendRoot = [
   process.env.TOURVAA_BACKEND_ROOT,
   resolve(root, "../tourvaa-admin-backend"),
@@ -62,7 +63,7 @@ check(
 const supplierEarnings = read("src/app/supplier/earnings/page.tsx");
 check(
   "empty supplier earnings use the active header currency instead of a hard-coded USD fallback",
-  supplierEarnings.includes("const { code: activeCurrency, formatExact: money } = useCurrency()") &&
+  supplierEarnings.includes("const { code: activeCurrency, formatRecord: money } = useCurrency()") &&
     supplierEarnings.includes("selectedCurrency ?? currencies[0] ?? activeCurrency") &&
     supplierEarnings.includes("payouts.map((payout) => (payout.currency || \"\").toUpperCase())"),
 );
@@ -83,7 +84,7 @@ const dashboard = read("src/app/supplier/dashboard/page.tsx");
 check("dashboard exposes recoverable partial-load errors", dashboard.includes("Promise.allSettled") && dashboard.includes("setError(") && dashboard.includes("Retry"));
 check("dashboard excludes reserved ledger rows from available payout", dashboard.includes('=== "reserved"') && dashboard.includes('["pending", "partial"]'));
 check("dashboard loads supplier-scoped tour totals instead of missing summary fields", dashboard.includes('api.get("/tours", { params: { limit: 1 } })') && dashboard.includes('status: "published"'));
-check("dashboard shows the monthly payout schedule without a request action", dashboard.includes("Next payout date") && dashboard.includes("end of every month") && !dashboard.includes("Request Payout"));
+check("dashboard shows the post-completion payout eligibility without a request action", dashboard.includes("Next payout eligibility") && dashboard.includes("function payoutEligibilityLabel") && dashboard.includes("Earnings become eligible 7 days after tour completion") && !dashboard.includes("Request Payout"));
 check("dashboard highlights bookings awaiting supplier decisions", dashboard.includes("Booking decisions are waiting") && dashboard.includes("/supplier/bookings?status=pending_supplier_acceptance"));
 check("dashboard retains date-range and status filtering", dashboard.includes("<DateRangePicker") && dashboard.includes("bookingParams.booking_status = filters.status"));
 check("dashboard provides loading and filtered empty states", dashboard.includes("BookingSkeleton") && dashboard.includes("No bookings match these filters"));
@@ -266,7 +267,7 @@ check(
 
 const payouts = read("src/app/supplier/payouts/page.tsx");
 check("payout payload omits unsupported bank fields", !payouts.includes("bank_name:") && !payouts.includes("account_number:"));
-check("supplier payout history is read-only and shows the month-end schedule", payouts.includes("Next payout date") && payouts.includes("end of every month") && !payouts.includes("Request Payout") && !payouts.includes('api.post("/supplier-payouts"'));
+check("supplier payout history is read-only and shows the post-completion eligibility schedule", payouts.includes("Next payout eligibility") && payouts.includes("Earnings become eligible 7 days after tour completion") && !payouts.includes("Request Payout") && !payouts.includes('api.post("/supplier-payouts"'));
 const homeExtraSections = read("src/components/public/home/HomeExtraSections.tsx");
 check("published Adventure Tours appear in an automatic homepage carousel", homeExtraSections.includes("AUTOMATIC_ADVENTURE_SECTION_ID") && homeExtraSections.includes("Adventure Tours") && homeExtraSections.includes("fetchPublicCategories"));
 
@@ -406,7 +407,7 @@ check(
     !tourForm.includes("Storefront price (1 pax)") &&
     tourForm.includes('payload.currency = form.currency || "USD"'),
 );
-check("TourVaa storefront discounts reduce the admin profit preview", tourPricing.includes("markupFinancials") && tourPricing.includes("netProfit") && tourPricing.includes("deducted from TourVaa profit"));
+check("TourVaa storefront discounts reduce the admin profit preview", tourPricing.includes("calculateAdminPricingPreview(") && tourPricing.includes("netProfit: adultProfit") && read("src/lib/tours/adminPricingPreview.ts").includes("const netProfit = money(customerPrice - supplierPayout)") && tourPricing.includes("deducted from TourVaa profit"));
 const tourDiscounts = read("src/components/tours/TourDiscountsTab.tsx");
 check(
   "discount editor blocks overlapping date windows inside the modal for the same owner",

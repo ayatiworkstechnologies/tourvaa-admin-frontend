@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LuChevronDown as ChevronDown, LuCircleCheck as CircleCheck, LuSearch as Search } from "react-icons/lu";
 import type { CountryCode } from "libphonenumber-js/min";
+import { normalizeLandline } from "@/lib/utils/landline";
 import FlagIcon from "@/components/ui/FlagIcon";
 import { PHONE_COUNTRIES, dialCodeForIso, formatAsYouType, phoneValidationError, validatePhoneForCountry } from "@/lib/utils/phoneCountries";
 import { digitsOnly } from "@/lib/utils/validators";
@@ -23,6 +24,7 @@ type CountryPhoneInputProps = {
   placeholder?: string;
   /** Hide the country picker when country is selected by a separate field. */
   showCountryPicker?: boolean;
+  hasLandlineField?: boolean;
 };
 
 /** Shared country-code and mobile-number control. The left selector opens a
@@ -41,6 +43,7 @@ export default function CountryPhoneInput({
   className = "",
   placeholder = "e.g. 98765 43210",
   showCountryPicker = true,
+  hasLandlineField = false,
 }: CountryPhoneInputProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -80,7 +83,9 @@ export default function CountryPhoneInput({
 
   const isValid = countryIso && number.length >= 4 ? validatePhoneForCountry(countryIso, number) : null;
   const formatted = countryIso ? formatAsYouType(countryIso, number) : number;
-  const validationMessage = errorMessage || (
+  const landlineHint = hasLandlineField && isValid === false && countryIso && normalizeLandline(number, countryIso)
+    ? "This is a landline. Enter it in Landline Number and keep your mobile number here." : "";
+  const validationMessage = landlineHint || errorMessage || (
     isValid === false && countryIso ? phoneValidationError(countryIso, number) || "" : ""
   );
 

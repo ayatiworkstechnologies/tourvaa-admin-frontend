@@ -7,7 +7,7 @@ import { useToast } from "@/hooks/useToast";
 import DataTable, { DataTableColumn } from "@/components/ui/DataTable";
 import { useCurrency } from "@/hooks/useCurrency";
 
-type Conversion = { id: number; booking_code?: string; booking_amount?: string; commission_percentage?: number; commission_amount: string; currency: string; status: string; created_at?: string };
+type Conversion = { commission_cap_reduction?: string | null; commission_before_cap?: string | null; recorded_status?: string; id: number; booking_code?: string; booking_amount?: string; commission_percentage?: number; commission_amount: string; currency: string; status: string; created_at?: string };
 
 function statusCls(s: string) {
   const v = (s || "").toLowerCase();
@@ -18,7 +18,7 @@ function statusCls(s: string) {
 
 export default function ConversionsPage() {
   const toast = useToast();
-  const { code: displayCurrency, convert, format, formatExact } = useCurrency();
+  const { code: displayCurrency, formatTotal, format } = useCurrency();
   const { dashboard } = useAuthContext();
   const affiliateId = dashboard?.user?.affiliate_id ?? null;
   const [conversions, setConversions] = useState<Conversion[]>([]);
@@ -27,10 +27,9 @@ export default function ConversionsPage() {
   const [total, setTotal] = useState(0);
   const limit = 20;
 
-  const totalCommission = conversions.reduce(
-    (sum, conversion) => sum + convert(conversion.commission_amount, conversion.currency || "USD"),
-    0,
-  );
+  const totalCommission = formatTotal(conversions.map(row => ({
+    amount: row.commission_amount, currency: row.currency,
+  })));
 
   useEffect(() => {
     if (!affiliateId) { setLoading(false); return; }
@@ -61,9 +60,18 @@ export default function ConversionsPage() {
     },
     { key: "date", header: "Date", className: "text-xs text-dash-body", render: (c) => c.created_at ? new Date(c.created_at).toLocaleDateString() : "-" },
     { key: "booking", header: "Booking", className: "font-mono text-xs text-dash-body", render: (c) => c.booking_code || `#${c.id}` },
-    { key: "booking_amount", header: "Booking Amount", className: "text-xs text-dash-body", render: (c) => format(c.booking_amount, c.currency || "USD") },
+    { key: "booking_amount", header: "Commission Base", className: "text-xs text-dash-body", render: (c) => format(c.booking_amount, c.currency || "USD") },
     { key: "commission_perc", header: "Commission %", className: "text-xs text-dash-body", render: (c) => `${c.commission_percentage ?? "-"}%` },
-    { key: "commission", header: "Commission", className: "text-sm font-bold text-purple-700", render: (c) => format(c.commission_amount, c.currency || "USD") },
+    { key: "commission", header: "Commission", className: "text-sm font-bold text-purple-700", render: (c) => (
+      <>
+        {format(c.commission_amount, c.currency || "USD")}
+        {c.commission_before_cap && <span className="block text-xs text-amber-800">
+          Commission cap applied · Before cap {format(c.commission_before_cap, c.currency || "USD")}
+          {c.commission_cap_reduction && <> / Reduction {format(c.commission_cap_reduction, c.currency || "USD")}</>}
+        </span>}
+      </>
+    ) },
+    { key: "recorded_status", header: "Recorded payout", render: (c) => <span className="capitalize">{c.recorded_status || "—"}</span> },
     { key: "status", header: "Status", render: (c) => <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${statusCls(c.status)}`}>{c.status}</span> },
   ];
 
@@ -78,7 +86,7 @@ export default function ConversionsPage() {
         <div className="mb-5 grid gap-4 sm:grid-cols-3">
           {[
             { label: "Total Conversions", value: total },
-            { label: `Total Commission (shown in ${displayCurrency})`, value: formatExact(totalCommission, displayCurrency) },
+            { label: `Commission on this page (${displayCurrency})`, value: totalCommission },
             { label: "Pending", value: conversions.filter(c => c.status === "pending").length },
           ].map(({ label, value }) => (
             <div key={label} className="rounded-xl border border-dash-border bg-white p-5 shadow-sm">

@@ -13,7 +13,7 @@ vi.mock("@/components/messaging/BookingMessageThread", () => ({ default: () => n
 vi.mock("@/hooks/useCurrency", () => {
   const format = (amount: number | string, currency: string) =>
     new Intl.NumberFormat("en-NZ", { style: "currency", currency, currencyDisplay: "code" }).format(Number(amount));
-  return { useCurrency: () => ({ format, formatExact: format }) };
+  return { useCurrency: () => ({ format, formatExact: format, code: "INR", convert: Number, outputCode: (source: string) => source }) };
 });
 
 const summary = {
@@ -52,6 +52,45 @@ function row(label: string) {
 }
 
 describe("Agent booking details", () => {
+  it("shows the original storefront calculation separately from reversed earnings", async () => {
+    await showBooking({ booking_status: "cancelled", agent_payment_summary: {
+      ...summary, currency: "INR", commission_currency: "INR", commission_reversed: true,
+      total_booking_amount: "105688.48", commission_percentage: "10.00", commission_base_amount: "0.00",
+      commission_amount: "0.00", commission_payable: "0.00", agent_price_after_commission: "105688.48",
+    } });
+    expect(screen.queryByText(/Commission reversed|No commission is payable|original storefront calculation/i)).toBeNull();
+    expect(row("Agent Commission Amount").getByText(/10,568\.85/)).toBeInTheDocument();
+    expect(row("Agent Price After Commission").getByText(/95,119\.63/)).toBeInTheDocument();
+    expect(row("Commission Payable to Agent").getByText(/0\.00/)).toBeInTheDocument();
+  });
+
+  it("shows the full approved ID rate on the Reserve Now storefront total", async () => {
+    await showBooking({ agent_payment_summary: {
+      ...summary, commission_estimate: true, commission_base_amount: "1139.13",
+      commission_amount: "113.91", commission_percentage: "10.00", total_booking_amount: "1139.13",
+      agent_price_after_commission: "1025.22", commission_payable: "0.00",
+    } });
+    expect(screen.queryByText(/Commission cap applied/)).toBeNull();
+    expect(row("Approved Agent Commission").getByText("10.00%")).toBeInTheDocument();
+    expect(row("Estimated Agent Commission").getByText(/113\.91/)).toBeInTheDocument();
+    expect(row("Agent Price After Commission").getByText(/1,025\.22/)).toBeInTheDocument();
+  });
+
+  it("explains historical capped amounts returned by older records", async () => {
+    await showBooking({ agent_payment_summary: {
+      ...summary, commission_estimate: true, commission_before_cap: "113.91", commission_cap_reduction: "2.23", commission_base_amount: "1139.13", effective_commission_percentage: "9.80", commission_amount: "111.68",
+      commission_percentage: "10.00", total_booking_amount: "1139.13", agent_price_after_commission: "1027.45",
+      commission_payable: "0.00",
+    } });
+    expect(screen.getByText(/Commission cap applied/)).toHaveTextContent("113.91");
+    expect(screen.getByText(/Commission cap applied/)).toHaveTextContent("2.23");
+    expect(screen.getByText(/Commission cap applied/)).toHaveTextContent("9.80%");
+    expect(row("Estimated eligible amount").getByText(/1,139\.13/)).toBeInTheDocument();
+    expect(row("Approved Agent Commission").getByText("10.00%")).toBeInTheDocument();
+    expect(row("Estimated Agent Commission").getByText(/111\.68/)).toBeInTheDocument();
+    expect(row("Agent Price After Commission").getByText(/1,027\.45/)).toBeInTheDocument();
+  });
+
   it("shows the confirmed booking's approved commission values and scheduled due date", async () => {
     await showBooking({
       status_history: [

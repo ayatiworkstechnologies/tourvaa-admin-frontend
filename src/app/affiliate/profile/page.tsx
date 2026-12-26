@@ -1,57 +1,54 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
-import { LuBuilding as Building, LuFileCheck as FileCheck } from "react-icons/lu";
 import CompanyInfoTab from "@/components/affiliate/profile/CompanyInfoTab";
-import DocumentsTab from "@/components/affiliate/profile/DocumentsTab";
+import api from "@/lib/api/client";
+import { useToast } from "@/hooks/useToast";
 
-const TABS = [
-  { id: "company", label: "Company & Security", icon: Building },
-  { id: "documents", label: "Verification Documents", icon: FileCheck },
-];
+type Review = { approval_status: string; verification_submitted: boolean; commission_percentage: string };
 
 export default function AffiliateProfilePage() {
-  const searchParams = useSearchParams();
-  const requestedTab = searchParams.get("tab");
-  const [activeTab, setActiveTab] = useState("company");
-
+  const [review, setReview] = useState<Review>();
+  const [error, setError] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
   useEffect(() => {
-    setActiveTab(TABS.some((tab) => tab.id === requestedTab) ? requestedTab! : "company");
-  }, [requestedTab]);
+    let active = true;
+    api.get("/affiliates/me").then(({ data }) => {
+      if (active) setReview(data.data);
+    }).catch(() => { if (active) setError(true); });
+    return () => { active = false; };
+  }, []);
+
+  async function submit() {
+    if (!review || busy) return;
+    setBusy(true);
+    try {
+      await api.post("/affiliates/submit-verification");
+      setReview({ ...review, verification_submitted: true, approval_status: "pending" });
+      toast.success("Profile submitted for Tourvaa approval.");
+    } catch {
+      toast.error("Could not submit your profile. Refresh and try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <div className="p-6 md:p-8">
-      <div className="mb-6">
-        <h1 className="text-2xl font-black text-dash-text">My Profile</h1>
-        <p className="mt-1 text-sm text-dash-muted">Update your affiliate account details, marketing info, invoicing, and documents.</p>
-      </div>
-
-      <div className="flex overflow-x-auto rounded-2xl border border-dash-border bg-white p-2 shadow-sm">
-        {TABS.map((tab) => {
-          const isActive = activeTab === tab.id;
-          const Icon = tab.icon;
-          return (
-            <button
-              type="button"
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition-all duration-200 whitespace-nowrap ${
-                isActive
-                  ? "bg-purple-600 text-white shadow-sm"
-                  : "text-dash-muted hover:bg-purple-50 hover:text-dash-text"
-              }`}
-            >
-              <Icon size={18} className={isActive ? "text-white" : "text-dash-subtle"} />
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
-
+      <h1 className="text-2xl font-black text-dash-text">My Profile</h1>
+      <p className="mt-1 text-sm text-dash-muted">Save your profile details before submitting them for review.</p>
+      {error && <p role="alert">Unable to load your approval status. Please refresh.</p>}
+      {review && <div className="my-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-purple-100 bg-purple-50 p-4 text-sm font-bold text-purple-900">
+        <span>Agreed commission {review.commission_percentage != null ? review.commission_percentage + "%" : "unavailable"}</span>
+        {review.approval_status === "approved" ? <span>Approved</span> :
+          review.verification_submitted ? <span role="status">Pending Tourvaa Approval</span> :
+          <button type="button" disabled={busy} onClick={submit} className="rounded-xl bg-purple-600 px-4 py-2 text-white disabled:opacity-50">
+            {busy ? "Submitting..." : review.approval_status === "rejected" ? "Resubmit for Verification" : "Submit for Verification"}
+          </button>}
+      </div>}
       <div className="mt-4 w-full rounded-2xl border border-dash-border bg-white p-5 shadow-sm sm:p-6">
-        <div className={activeTab === "company" ? "" : "hidden"}><CompanyInfoTab /></div>
-        <div className={activeTab === "documents" ? "" : "hidden"}><DocumentsTab /></div>
+        <CompanyInfoTab />
       </div>
     </div>
   );

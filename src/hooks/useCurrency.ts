@@ -107,10 +107,12 @@ async function loadCurrency() {
     // Do not let a partial deployed rate payload make a selected country and
     // its currency disagree (e.g. Qatar flag with INR). Merge the narrow
     // continuity set first, then prefer every live backend value.
-    const rates = {
-      ...FALLBACK_DISPLAY_RATES,
-      ...(rateData?.rates && typeof rateData.rates === "object" ? rateData.rates : {}),
-    };
+    const rates = { ...FALLBACK_DISPLAY_RATES };
+    for (const [key, raw] of Object.entries(rateData?.rates ?? {})) {
+      const code = key.trim().toUpperCase();
+      const rate = Number(raw);
+      if (/^[A-Z]{3}$/.test(code) && Number.isFinite(rate) && rate > 0) rates[code] = rate;
+    }
 
     const detectedCountry = String(contextData?.country_code || "").toUpperCase();
     const latestSavedCountry = typeof window !== "undefined" ? localStorage.getItem(COUNTRY_STORAGE_KEY) : null;
@@ -277,7 +279,7 @@ export function useCurrency() {
   // an infinite fetch loop.
   const convert = useCallback((amount: number | string | null | undefined, fromCurrency = "USD") => {
     const value = Number(amount ?? 0);
-    const source = fromCurrency.toUpperCase();
+    const source = fromCurrency.trim().toUpperCase();
     const sourceRate = snapshot.rates[source];
     const targetRate = snapshot.rates[snapshot.code];
     if (!Number.isFinite(value) || !sourceRate || !targetRate) return value;
@@ -285,7 +287,7 @@ export function useCurrency() {
   }, [snapshot.rates, snapshot.code]);
 
   const outputCode = useCallback((fromCurrency: string) => {
-    const source = fromCurrency.toUpperCase();
+    const source = fromCurrency.trim().toUpperCase();
     const sourceRate = snapshot.rates[source];
     const targetRate = snapshot.rates[snapshot.code];
     return sourceRate && targetRate ? snapshot.code : source;
@@ -307,9 +309,30 @@ export function useCurrency() {
    * gateway settlement reports. Use `format` only for values that are
    * genuinely meant to be browsed/compared across currencies. */
   const formatExact = useCallback(
-    (amount: number | string | null | undefined, currency = "USD") => formatCurrency(amount, currency.toUpperCase()),
+    (amount: number | string | null | undefined, currency = "USD") => formatCurrency(amount, currency.trim().toUpperCase()),
     [],
   );
+
+  // Tables can show the selected equivalent without losing the actual
+  // invoiced, captured or settled amount needed for reconciliation.
+  const formatRecord = useCallback((amount: number | string | null | undefined, currency?: string | null) => {
+    const source = currency?.trim().toUpperCase() || "USD";
+    const recorded = formatExact(amount, source);
+    if (outputCode(source) === source) return recorded;
+    return `${format(amount, source)} (recorded ${recorded})`;
+  }, [format, formatExact, outputCode]);
+
+  // Never add unconverted currencies or label a partial sum as a total.
+  const formatTotal = useCallback((rows: { amount: string | number; currency: string }[]) => {
+    let total = 0;
+    for (const { amount, currency } of rows) {
+      if (!currency || outputCode(currency) !== snapshot.code || !Number.isFinite(Number(amount))) {
+        return "Conversion unavailable";
+      }
+      total += convert(amount, currency);
+    }
+    return formatExact(total, snapshot.code);
+  }, [convert, formatExact, outputCode, snapshot.code]);
 
   return {
     ...snapshot,
@@ -326,5 +349,7 @@ export function useCurrency() {
     format,
     formatCompact,
     formatExact,
+    formatRecord,
+    formatTotal,
   };
 }

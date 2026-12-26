@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 const get = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api/client", () => ({ default: { get } }));
-vi.mock("@/hooks/useCurrency", () => ({ useCurrency: () => ({ formatExact: (amount: string | number, currency = "USD") => `${currency} ${amount}` }) }));
+vi.mock("@/hooks/useCurrency", () => {
+  const format = (amount: string | number, currency = "USD") => currency + " " + amount;
+  return { useCurrency: () => ({ format, formatExact: format }) };
+});
 vi.mock("@/components/ui/DatePicker", () => ({ default: () => <input aria-label="Travel date" /> }));
 import CustomerBookings from "@/app/customer/bookings/page";
 

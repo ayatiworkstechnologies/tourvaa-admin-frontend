@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 
 const getAdminBookingConversations = vi.fn();
+vi.mock("@/hooks/useMessagingSocket", () => ({ useMessagingSocket: () => vi.fn() }));
 
 vi.mock("@/lib/api/services/messagingService", () => ({
   getAdminBookingConversations: (...args: unknown[]) => getAdminBookingConversations(...args),

@@ -12,7 +12,7 @@ export type LegalPage = keyof typeof LEGAL_PAGES;
 export type CmsRichTextPage = LegalPage | "help-centre";
 export type PartnerPolicyPage = Exclude<LegalPage, "terms" | "privacy" | "cookie">;
 
-export type LegalPolicyMetadata = { last_updated?: string; policy_version?: string };
+export type LegalPolicyMetadata = { support_title?: string; support_message?: string; support_label?: string; support_link?: string; last_updated?: string; policy_version?: string };
 
 const policyDateFormat = new Intl.DateTimeFormat("en-NZ", {
   day: "numeric", month: "long", year: "numeric", timeZone: "UTC",
@@ -23,6 +23,7 @@ export function legalPolicyMetadata(data: LegalPolicyMetadata) {
   const date = typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
     ? new Date(`${value}T00:00:00Z`) : null;
   return {
+    support: data,
     lastUpdated: date && Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
       ? policyDateFormat.format(date) : undefined,
     policyVersion: typeof data.policy_version === "string" ? data.policy_version.trim() || undefined : undefined,

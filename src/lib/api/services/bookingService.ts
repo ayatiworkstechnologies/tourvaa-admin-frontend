@@ -26,7 +26,11 @@ export type BookingTraveller = {
   emergency_contact?: string | null;
 };
 
+export type RecordedPayments = Record<string, { status: string; reference?: string }>;
+
 export type Booking = {
+  report_records?: RecordedPayments;
+  pricing_snapshot?: import("@/lib/utils/bookingCurrency").BookingCurrencySnapshot;
   id: number;
   booking_code: string;
   customer_id: number | null;
@@ -120,6 +124,12 @@ export type SupplierBreakdown = {
 };
 
 export type AgentPaymentSummary = {
+  commission_estimate?: boolean;
+  commission_base_amount?: string | null;
+  effective_commission_percentage?: string | null;
+  commission_reversed?: boolean;
+  commission_before_cap?: string | null;
+  commission_cap_reduction?: string | null;
   transaction_type: "Full Payment" | "Booking Reserved";
   is_reserved: boolean;
   currency: string;
@@ -139,6 +149,7 @@ export type AgentPaymentSummary = {
 export type PaymentAttempt = {
   id: number;
   payment_code: string;
+  currency?: string;
   payment_method: string;
   payment_type: string;
   gateway: string;

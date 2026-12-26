@@ -8,6 +8,7 @@ import CountryPagesEditor from "@/components/admin/cms/CountryPagesEditor";
 import FooterPageEditor from "@/components/admin/cms/FooterPageEditor";
 import AboutPageEditor from "@/components/admin/cms/AboutPageEditor";
 import ContactPageEditor from "@/components/admin/cms/ContactPageEditor";
+import DealsPageEditor from "@/components/admin/cms/DealsPageEditor";
 import HelpCentrePageEditor from "@/components/admin/cms/HelpCentrePageEditor";
 import TermsPageEditor from "@/components/admin/cms/TermsPageEditor";
 import PrivacyPolicyPageEditor from "@/components/admin/cms/PrivacyPolicyPageEditor";
@@ -29,6 +30,7 @@ const PAGE_EDITORS: Record<string, React.ComponentType> = {
   about: AboutPageEditor,
   contact: ContactPageEditor,
   terms: TermsPageEditor,
+  "tour-deals-page": DealsPageEditor,
   "help-centre-page": HelpCentrePageEditor,
   "partner-terms": () => <PartnerLegalPageEditor page="partner-terms" />,
   "partner-privacy": () => <PartnerLegalPageEditor page="partner-privacy" />,

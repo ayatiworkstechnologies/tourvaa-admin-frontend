@@ -32,11 +32,10 @@ export default function LanguageCurrencySelector({ inverse = false, showCountry 
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!showCountry) return;
     let active = true;
-    fetchPublicCountries().then((items) => active && setCountries(items)).catch(() => {});
+    fetchPublicCountries(false, true).then((items) => active && setCountries(items)).catch(() => {});
     return () => { active = false; };
-  }, [showCountry]);
+  }, []);
 
   useEffect(() => {
     const close = (event: MouseEvent) => { if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false); };
@@ -56,7 +55,7 @@ export default function LanguageCurrencySelector({ inverse = false, showCountry 
   const currencyList = useMemo(() => {
     const query = search.trim().toLowerCase();
     const availableCurrencies = currencies.length ? currencies : FALLBACK_CURRENCIES;
-    const enabledCurrencyCodes = new Set(["USD", ...countries.map((country) => country.currency_code?.toUpperCase()).filter(Boolean)]);
+    const enabledCurrencyCodes = new Set(countries.map((country) => country.currency_code?.toUpperCase()).filter(Boolean));
     return availableCurrencies.filter((currency) => enabledCurrencyCodes.has(currency.code.toUpperCase()) && (!query || currency.code.toLowerCase().includes(query) || currency.symbol?.toLowerCase().includes(query)));
   }, [currencies, countries, search]);
 

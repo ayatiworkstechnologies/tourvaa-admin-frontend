@@ -315,9 +315,9 @@ export async function fetchPublicSubcategories(category?: string) {
   return res.data.items as PublicSubcategory[];
 }
 
-export async function fetchPublicCountries(includeInactive = false) {
+export async function fetchPublicCountries(includeInactive = false, currencySelector = false) {
   const res = await publicApi.get("/countries", {
-    params: includeInactive ? { include_inactive: true } : undefined,
+    params: includeInactive ? { include_inactive: true } : currencySelector ? { currency_selector: true } : undefined,
   });
   return res.data.items as PublicCountry[];
 }
@@ -355,9 +355,14 @@ export async function fetchHomepageBanners() {
   return (res.data.items || res.data.data || []) as CmsBanner[];
 }
 
-export async function fetchPopularDestinations() {
-  const res = await cmsApi.get("/popular-destinations", { params: { active_only: true, limit: 20 } });
-  return (res.data.items || res.data.data || []) as CmsDestination[];
+export async function fetchPopularDestinations(allPages = false) {
+  const items: CmsDestination[] = [];
+  for (let page = 1; ; page++) {
+    const res = await cmsApi.get("/popular-destinations", { params: { active_only: true, limit: 20, page } });
+    const batch: CmsDestination[] = res.data.items || res.data.data || [];
+    items.push(...batch);
+    if (!allPages || !batch.length || page >= Number(res.data.total_pages ?? Math.ceil((res.data.total || 0) / 20))) return items;
+  }
 }
 
 export async function fetchCustomerReviews() {

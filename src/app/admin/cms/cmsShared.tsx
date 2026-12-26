@@ -1,8 +1,9 @@
 "use client";
 
+import { CONTACT_DEFAULTS } from "@/lib/cms/contact";
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { LuPlus as Plus, LuTrash2 as Trash2, LuPencil as Pencil, LuCheck as Check, LuRefreshCw as RefreshCw, LuChevronDown as ChevronDown, LuPercent as Percent, LuX as X, LuSearch as Search } from "react-icons/lu";
 import api from "@/lib/api/client";
 import { fetchCmsCountryOptions } from "@/lib/api/cmsCountries";
@@ -227,6 +228,7 @@ export type ContentBlockTabConfig = {
     label: string;
     type: BlockFieldType;
     hint?: string;
+    group?: string;
     placeholder?: string;
     default?: string;
     /** Maximum number of repeated records allowed for this CMS field. */
@@ -289,7 +291,9 @@ export const TAB_DESCRIPTIONS: Record<string, string> = {
   "about-page-cta": "The Ready to Start Your Journey banner at the bottom of the About Us page.",
   "contact-page-hero": "The top banner on the Contact Us page: badge, heading, subtitle and background image.",
   "contact-page-support-cards": "The three support cards (Existing Booking, Live Chat, Help Center) on the Contact Us page.",
-  "contact-page-channels": "The direct contact channels panel (phone, hours, guarantee) next to the inquiry form on the Contact Us page.",
+  "contact-page-channels": "Edit the direct contact details shown beside the inquiry form.",
+  "contact-page-inquiry": "Edit the contact details and the message form below. Both panels update in the preview as you type. Save once for both. Preview submissions do not send email.",
+  "contact-page-form": "Edit the Send Us a Message form beside Contact Channels. The preview updates as you type. Submit a test message in the preview to check the confirmation without sending an email. Save to update the public page.",
   "contact-page-faqs": "The frequently asked questions on the Contact Us page.",
   "contact-page-partners": "The partner solution cards (Operators, Travel Agents, Distribution, Media) on the Contact Us page.",
   "contact-page-offices": "The regional office contact details on the Contact Us page.",
@@ -611,11 +615,63 @@ const PARTNER_FOOTER_LINK_DEFAULTS = {
 } as const;
 
 const legalMetadataFields = [
+  { key: "support_title", label: "Bottom callout heading", type: "text" },
+  { key: "support_message", label: "Bottom callout message", type: "textarea" },
+  { key: "support_label", label: "Contact button label", type: "text" },
+  { key: "support_link", label: "Contact button path or HTTPS link", type: "text" },
   { key: "last_updated", label: "Last Updated", type: "date", hint: "Set the date of the published policy revision." },
   { key: "policy_version", label: "Policy Version", type: "text", placeholder: "e.g. 2.5" },
 ] as const;
 
 export const CONTENT_BLOCK_TABS: ContentBlockTabConfig[] = [
+  {
+    key: "contact-page-form", label: "Message Form", blockKey: "contact_page_form",
+    fields: [
+      { key: "title", label: "Form heading", type: "text", group: "Form introduction" },
+      { key: "intro", label: "Introduction", type: "textarea" },
+      { key: "question", label: "Reservation question", type: "textarea", group: "Booking reference" },
+      { key: "no", label: "New trip choice", type: "text" },
+      { key: "yes", label: "Existing reservation choice", type: "text" },
+      { key: "name", label: "Name label", type: "text", group: "Contact details" },
+      { key: "name_hint", label: "Name placeholder", type: "text" },
+      { key: "phone", label: "Phone label", type: "text" },
+      { key: "phone_hint", label: "Phone placeholder", type: "text" },
+      { key: "phone_help", label: "Instructions below phone number", type: "textarea" },
+      { key: "country_label", label: "Country selector accessible label", type: "text" },
+      { key: "email", label: "Email label", type: "text" },
+      { key: "email_hint", label: "Email placeholder", type: "text" },
+      { key: "topic", label: "Subject label", type: "text", group: "Subject menu" },
+      { key: "topic_general", label: "General inquiry option", type: "text" },
+      { key: "topic_booking", label: "Booking support option", type: "text" },
+      { key: "topic_group", label: "Group tour option", type: "text" },
+      { key: "topic_partner", label: "Partnership option", type: "text" },
+      { key: "topic_feedback", label: "Feedback option", type: "text" },
+      { key: "message", label: "Message label", type: "text", group: "Message and submit button" },
+      { key: "message_hint", label: "Message placeholder", type: "textarea" },
+      { key: "button", label: "Submit button", type: "text" },
+      { key: "sending", label: "While sending", type: "text" },
+      { key: "success_title", label: "Confirmation heading", type: "text", group: "After a successful inquiry" },
+      { key: "success_before", label: "Confirmation before the visitor?s email", type: "textarea" },
+      { key: "success_after", label: "Text after the visitor?s email", type: "text" },
+      { key: "again", label: "Send another inquiry button", type: "text" },
+      { key: "name_required", label: "Missing name", type: "text", group: "Validation messages" },
+      { key: "name_short", label: "Name under 2 characters", type: "text" },
+      { key: "email_required", label: "Missing email", type: "text" },
+      { key: "email_invalid", label: "Invalid email", type: "text" },
+      { key: "message_required", label: "Missing message", type: "text" },
+      { key: "message_short", label: "Message under 10 characters", type: "text" },
+    ],
+  },
+  {
+    key: "tour-deals-page", label: "Tour Deals", blockKey: "tour_deals_page",
+    fields: [
+      { key: "title", label: "Title", type: "text" },
+      { key: "subtitle", label: "Description", type: "text" },
+      { key: "section_title", label: "Offers heading", type: "text" },
+      { key: "notice", label: "Footer note", type: "text" },
+      { key: "button", label: "Browse tours button", type: "text" },
+    ],
+  },
   {
     key: "destinations-page",
     label: "Destinations Page Content",
@@ -998,7 +1054,9 @@ export const CONTENT_BLOCK_TABS: ContentBlockTabConfig[] = [
     label: "Hero Banner",
     blockKey: "contact_page_hero",
     fields: [
-      { key: "badge_label", label: "Badge Text (e.g. 24/7 Global Traveler Concierge)", type: "text" },
+      { key: "button_label", label: "Message button text", type: "text" },
+      { key: "image_alt", label: "Image description", type: "text" },
+      { key: "badge_label", label: "Hero image tooltip", type: "text" },
       { key: "response_time_text", label: "Response Time Badge (e.g. Response < 2h)", type: "text" },
       { key: "heading", label: "Heading", type: "text" },
       { key: "subtitle", label: "Subtitle", type: "textarea" },
@@ -1031,6 +1089,10 @@ export const CONTENT_BLOCK_TABS: ContentBlockTabConfig[] = [
     label: "Contact Channels",
     blockKey: "contact_page_channels",
     fields: [
+      { key: "phone_label", label: "Phone heading", type: "text" },
+      { key: "email_label", label: "Email heading", type: "text" },
+      { key: "hours_label", label: "Hours heading", type: "text" },
+      { key: "copy_label", label: "Copy email tooltip", type: "text" },
       { key: "badge_text", label: "Badge (e.g. Verified Concierge Support)", type: "text" },
       { key: "heading", label: "Heading", type: "text" },
       { key: "subtitle", label: "Subtitle", type: "textarea" },
@@ -1095,6 +1157,8 @@ export const CONTENT_BLOCK_TABS: ContentBlockTabConfig[] = [
     label: "Our Offices",
     blockKey: "contact_page_offices",
     fields: [
+      { key: "active_label", label: "Selected office with a map pin", type: "text" },
+      { key: "selected_label", label: "Selected office without a pin", type: "text" },
       { key: "eyebrow", label: "Eyebrow (e.g. GLOBAL FOOTPRINT)", type: "text" },
       { key: "heading", label: "Heading", type: "text" },
       { key: "subtitle", label: "Subtitle", type: "textarea" },
@@ -1509,7 +1573,7 @@ export function ContentBlockPanel({ tab, onChanged, onRecordsPreview, onValuesPr
 
   const blockUrl = `/cms/content-blocks/${tab.blockKey}`;
   const editUrl = useDraft ? `${blockUrl}/draft` : blockUrl;
-  const versioned = hasRichText || useDraft;
+  const versioned = hasRichText || useDraft || tab.key.startsWith("contact-page-");
   const fetchBlock = useCallback(async () => {
     setLoading(true);
     try {
@@ -1517,7 +1581,14 @@ export function ContentBlockPanel({ tab, onChanged, onRecordsPreview, onValuesPr
       const data = (res.data?.data?.data ?? {}) as Record<string, unknown>;
       if (versioned) setLoadedVersion(Number(res.data?.data?.version ?? 0));
       setValues(Object.fromEntries(tab.fields.map((f) => {
-        const fieldValue = data[f.key];
+        const defaults = CONTACT_DEFAULTS[tab.blockKey];
+        const saved = data[f.key];
+        const emptyList = Array.isArray(saved) && !saved.length && tab.blockKey !== "contact_page_offices";
+        const fallback = defaults?.[f.key];
+        const fixedCards = tab.blockKey === "contact_page_support_cards" || tab.blockKey === "contact_page_partners";
+        const fieldValue = fixedCards && Array.isArray(fallback) && Array.isArray(saved)
+          ? fallback.map((card, i) => ({ ...card, ...saved[i] }))
+          : defaults && (saved == null || saved === "" || emptyList) ? fallback : saved;
         if (f.type === "list" && Array.isArray(fieldValue)) return [f.key, JSON.stringify(fieldValue)];
         if (f.type === "records" && Array.isArray(fieldValue)) {
           if (!fieldValue.length && f.default) return [f.key, f.default];
@@ -1628,7 +1699,7 @@ export function ContentBlockPanel({ tab, onChanged, onRecordsPreview, onValuesPr
       onChanged?.();
     } catch (error: unknown) {
       const conflict = versioned && (error as { response?: { status?: number } } | null)?.response?.status === 409;
-      toast.error(conflict ? (useDraft ? "The draft changed. Copy your edits before reloading this editor." : "The published clauses changed. Copy your edits before reloading this editor.") : `Could not save ${tab.label}.`);
+      toast.error(conflict ? (useDraft ? "The draft changed. Copy your edits before reloading this editor." : "The published content changed. Copy your edits before reloading this editor.") : `Could not save ${tab.label}.`);
     } finally {
       setSaving(false);
     }
@@ -1663,7 +1734,9 @@ export function ContentBlockPanel({ tab, onChanged, onRecordsPreview, onValuesPr
           <>
             <div className="grid gap-4 sm:grid-cols-2">
               {tab.fields.map((f) => (
-                <div key={f.key} className={f.type === "textarea" || f.type === "asset" || f.type === "list" || f.type === "records" || f.type === "countries" ? "sm:col-span-2" : ""}>
+                <Fragment key={f.key}>
+                {f.group && <h4 className="sm:col-span-2 border-b border-slate-200 pb-2 text-sm font-bold text-slate-900">{f.group}</h4>}
+                <div className={f.type === "textarea" || f.type === "asset" || f.type === "list" || f.type === "records" || f.type === "countries" ? "sm:col-span-2" : ""}>
                   {f.type !== "asset" && (
                     <label className="mb-1 block text-xs font-bold uppercase text-dash-muted">{f.label}</label>
                   )}
@@ -1823,6 +1896,7 @@ export function ContentBlockPanel({ tab, onChanged, onRecordsPreview, onValuesPr
                     </button>
                   ) : f.type === "textarea" ? (
                     <textarea
+                      aria-label={tab.key.startsWith("contact-page-") ? f.label : undefined}
                       rows={4}
                       value={values[f.key] ?? ""}
                       onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
@@ -1831,7 +1905,7 @@ export function ContentBlockPanel({ tab, onChanged, onRecordsPreview, onValuesPr
                   ) : (
                     <input
                       type={f.type === "url" || f.type === "email" || f.type === "number" || f.type === "date" ? f.type : "text"}
-                      aria-label={f.key === "last_updated" || f.key === "policy_version" ? f.label : undefined}
+                      aria-label={tab.key.startsWith("contact-page-") || f.key === "last_updated" || f.key === "policy_version" ? f.label : undefined}
                       value={values[f.key] ?? ""}
                       placeholder={f.placeholder}
                       onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
@@ -1839,6 +1913,7 @@ export function ContentBlockPanel({ tab, onChanged, onRecordsPreview, onValuesPr
                     />
                   )}
                 </div>
+                </Fragment>
               ))}
             </div>
 
@@ -2948,7 +3023,7 @@ export const CMS_DASHBOARD_GROUPS: CmsDashboardGroup[] = [
     key: "content",
     label: "Content & Pages",
     description: "Standalone pages (About Us, Contact Us, legal pages, Travel Advice, and one-off pages), plus testimonials and FAQs.",
-    tabs: ["cms-pages", "about", "contact", "terms", "privacy-policy", "partner-terms", "partner-privacy", "supplier-terms", "supplier-privacy", "cookie-policy", "travel-advice", "help-centre-page", "customer-reviews", "help-centre"],
+    tabs: ["cms-pages", "about", "contact", "tour-deals-page", "terms", "privacy-policy", "partner-terms", "partner-privacy", "supplier-terms", "supplier-privacy", "cookie-policy", "travel-advice", "help-centre-page", "customer-reviews", "help-centre"],
   },
   {
     key: "portals",

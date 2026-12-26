@@ -2,7 +2,8 @@
 
 import LandlineInput from "@/components/ui/LandlineInput";
 import { LANDLINE_ERROR, normalizeLandline } from "@/lib/utils/landline";
-import { isoForDialCode } from "@/lib/utils/phoneCountries";
+import type { CountryCode } from "libphonenumber-js/min";
+import { isoForCountryCode, isoForDialCode } from "@/lib/utils/phoneCountries";
 import { useEffect, useState } from "react";
 import { LuCircleCheckBig as CheckCircle2, LuEye as Eye, LuEyeOff as EyeOff, LuLoaderCircle as Loader2 } from "react-icons/lu";
 import api from "@/lib/api/client";
@@ -55,6 +56,7 @@ export default function CompanyInfoTab() {
   const toast = useToast();
   const { user, refreshSession, logout } = useAuthContext();
 
+  const [landlineCountry, setLandlineCountry] = useState<CountryCode>();
   const [landline, setLandline] = useState("");
   const [form, setForm] = useState<ProfileForm>(EMPTY_PROFILE);
   const [marketing, setMarketing] = useState<MarketingForm>(EMPTY_MARKETING);
@@ -91,7 +93,7 @@ export default function CompanyInfoTab() {
           contact_name: d.invoicing.contact_name || "",
           email: d.invoicing.email || "",
           phone: d.invoicing.phone || "",
-          preferred_payment_method: d.invoicing.preferred_payment_method || "",
+          preferred_payment_method: d.invoicing.preferred_payment_method === "bank_transfer" ? "bank_transfer" : "",
           account_name: d.invoicing.account_name || "",
           account_number: d.invoicing.account_number || "",
           bank_name: d.invoicing.bank_name || "",
@@ -123,13 +125,18 @@ export default function CompanyInfoTab() {
     }
   }
 
+  const profileCountry = isoForCountryCode(countries.find(c => String(c.id) === form.country_id)?.code)
+    ?? (form.phone.trim().startsWith("+") ? isoForDialCode(form.phone) : undefined);
+  const profilePhone = form.phone.trim().startsWith("+") ? `+${digitsOnly(form.phone)}` : form.phone.trim();
+  const landlineHint = normalizeLandline(form.phone, profileCountry) && !validateMobile(profilePhone)
+    ? "Enter this number in Landline Number. You can leave Mobile Number blank." : "";
+
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    const normalizedLandline = normalizeLandline(landline, form.phone.trim().startsWith("+") ? isoForDialCode(form.phone) : undefined);
+    const normalizedLandline = normalizeLandline(landline, landlineCountry ?? profileCountry);
     if (normalizedLandline === undefined) { toast.error(LANDLINE_ERROR); return; }
-    const profilePhone = form.phone.trim().startsWith("+") ? `+${digitsOnly(form.phone)}` : form.phone.trim();
     if (profilePhone && !validateMobile(profilePhone)) {
-      toast.error("Enter your phone with its country code, for example +919876543210.");
+      toast.error(landlineHint || "Enter your mobile number with its country code, for example +919876543210.");
       return;
     }
     const invoicePhone = invoicing.phone.trim().startsWith("+") ? `+${digitsOnly(invoicing.phone)}` : invoicing.phone.trim();
@@ -250,12 +257,13 @@ export default function CompanyInfoTab() {
 
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block">
-                <span className="mb-1 block text-xs font-bold uppercase text-dash-muted">Phone</span>
+                <span className="mb-1 block text-xs font-bold uppercase text-dash-muted">Mobile Number</span>
                 <input value={form.phone} onChange={e => set("phone", e.target.value)} placeholder="e.g. +1 555 234 5678"
                   className="w-full rounded-xl border border-dash-border px-3 py-2.5 text-sm outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-100" />
+                {landlineHint && <span role="status" className="mt-1 block text-xs text-rose-700">{landlineHint}</span>}
               </label>
 
-              <LandlineInput value={landline} onChange={setLandline} />
+              <LandlineInput country={landlineCountry ?? profileCountry} onCountryChange={setLandlineCountry} value={landline} onChange={setLandline} />
               <label className="block">
                 <span className="mb-1 block text-xs font-bold uppercase text-dash-muted">Website / Blog</span>
                 <input value={form.website_url} onChange={e => set("website_url", e.target.value)} placeholder="https://example.com"
@@ -346,7 +354,7 @@ export default function CompanyInfoTab() {
             <label className="block">
               <span className="mb-1 block text-xs font-bold uppercase text-dash-muted">Preferred Payment Method</span>
               <select disabled={bankLocked} value={invoicing.preferred_payment_method} onChange={e => setI("preferred_payment_method", e.target.value)} className="w-full rounded-xl border border-dash-border px-3 py-2.5 text-sm outline-none focus:border-purple-500">
-                <option value="">Select method</option><option value="bank_transfer">Bank Transfer</option><option value="paypal">PayPal</option>
+                <option value="">Select method</option><option value="bank_transfer">Bank Transfer</option>
               </select>
             </label>
             <label className="block">

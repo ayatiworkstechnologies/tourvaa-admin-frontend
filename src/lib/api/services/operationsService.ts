@@ -9,6 +9,7 @@ export type ReviewRecord = {
   agent_code?: string;
   agent_name?: string;
   affiliate_code?: string;
+  website_url?: string;
   business_type?: string;
   email?: string;
   phone?: string;

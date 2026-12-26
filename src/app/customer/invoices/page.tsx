@@ -33,10 +33,10 @@ function dateText(value?: string) {
 }
 
 export default function CustomerInvoicesPage() {
-  const { formatExact } = useCurrency();
+  const { formatRecord } = useCurrency();
   const toast = useToast();
   const money = (value: string | number | undefined, currency = "USD") =>
-    value == null || value === "" ? "-" : formatExact(value, currency);
+    value == null || value === "" ? "-" : formatRecord(value, currency);
   const [rows, setRows] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);

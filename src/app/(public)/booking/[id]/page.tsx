@@ -47,6 +47,7 @@ import {
 import api from "@/lib/api/client";
 import { StripeBadge, PayPalLogo, VisaBadge, MastercardBadge, AmexBadge } from "@/components/common/PaymentLogos";
 import DatePicker from "@/components/ui/DatePicker";
+import type { CountryCode } from "libphonenumber-js/min";
 import LandlineInput from "@/components/ui/LandlineInput";
 import { LANDLINE_ERROR, normalizeLandline } from "@/lib/utils/landline";
 import CountryPhoneInput from "@/components/ui/CountryPhoneInput";
@@ -80,6 +81,7 @@ type PassengerData = {
   phoneCountry: string;
   phone: string;
   landline?: string;
+  landlineCountry?: CountryCode;
   email: string;
   age: string;
   gender: string;
@@ -1153,7 +1155,7 @@ export default function DynamicTourBookingPage() {
 
       // --- Lead passenger contact fields (mandatory) ---
       if (i === 0) {
-        if (normalizeLandline(p.landline ?? "", isoForDialCode(p.phoneCountry)) === undefined) {
+        if (normalizeLandline(p.landline ?? "", p.landlineCountry ?? isoForDialCode(p.phoneCountry)) === undefined) {
           newErrors[i].landline = LANDLINE_ERROR;
           firstError ??= LANDLINE_ERROR;
         }
@@ -1199,7 +1201,7 @@ export default function DynamicTourBookingPage() {
       gender: p.gender || undefined,
       email: idx === 0 ? p.email.trim() : undefined,
       phone: idx === 0 ? `${p.phoneCountry}${p.phone}`.trim() : undefined,
-      landline: idx === 0 ? normalizeLandline(p.landline ?? "", isoForDialCode(p.phoneCountry)) : undefined,
+      landline: idx === 0 ? normalizeLandline(p.landline ?? "", p.landlineCountry ?? isoForDialCode(p.phoneCountry)) : undefined,
       is_primary_contact: idx === 0,
     }));
 
@@ -2255,6 +2257,7 @@ export default function DynamicTourBookingPage() {
                               {/* Mobile Number */}
                               <div>
                                 <CountryPhoneInput
+                                  hasLandlineField
                                   countryIso={isoForDialCode(passenger.phoneCountry)}
                                   number={passenger.phone}
                                   onCountryChange={(iso) => {
@@ -2275,6 +2278,11 @@ export default function DynamicTourBookingPage() {
                               </div>
 
                               <LandlineInput
+                                country={passenger.landlineCountry ?? isoForDialCode(passenger.phoneCountry)}
+                                onCountryChange={(iso) => {
+                                  handlePassengerChange(idx, "landlineCountry", iso);
+                                  clearPassengerFieldError(idx, "landline");
+                                }}
                                 value={passenger.landline ?? ""}
                                 onChange={(value) => {
                                   handlePassengerChange(idx, "landline", value);

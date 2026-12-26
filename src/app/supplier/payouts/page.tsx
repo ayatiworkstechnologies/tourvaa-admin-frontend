@@ -49,7 +49,7 @@ function statusColors(status: string) {
 }
 
 export default function PayoutsPage() {
-  const { formatExact: money } = useCurrency();
+  const { formatRecord: money } = useCurrency();
   const [payouts, setPayouts] = useState<Payout[]>([]);
   const [ledgerEntries, setLedgerEntries] = useState<LedgerEntry[]>([]);
   const [eligibilityUnavailable, setEligibilityUnavailable] = useState(false);

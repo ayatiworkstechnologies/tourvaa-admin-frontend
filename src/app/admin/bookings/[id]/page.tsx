@@ -1,5 +1,7 @@
 "use client";
 
+import { bookingCurrencyFormatter, reversedCommissionQuote } from "@/lib/utils/bookingCurrency";
+import { RecordedPaymentStatus, AgentConfirmationDownload } from "@/components/bookings/RecordedPaymentStatus";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
@@ -277,8 +279,13 @@ function BookingJourneyStepper({ status }: { status: string }) {
 export default function BookingDetailPage() {
   const params = useParams<{ id: string }>();
   const searchParams = useSearchParams();
-  const { format: formatDisplayCurrency, formatExact } = useCurrency();
+  const currencyDisplay = useCurrency();
   const [booking, setBooking] = useState<Booking | null>(null);
+  // Ledger settlements can carry a different currency from the booking's
+  // original commission and revenue snapshot.
+  const financialCurrency = booking?.pricing_snapshot?.supplier_currency || booking?.supplier_breakdown?.currency || booking?.currency;
+  const formatDisplayCurrency = bookingCurrencyFormatter(booking?.pricing_snapshot, currencyDisplay);
+  const reversedQuote = reversedCommissionQuote(booking?.agent_payment_summary, booking?.pricing_snapshot, currencyDisplay);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
   const [actionMsg, setActionMsg] = useState("");
@@ -633,6 +640,7 @@ export default function BookingDetailPage() {
             </nav>
 
             <div className="flex items-center gap-2">
+              <AgentConfirmationDownload booking={booking} />
               <button
                 type="button"
                 onClick={() => void fetchBooking()}
@@ -644,6 +652,7 @@ export default function BookingDetailPage() {
             </div>
           </div>
 
+          <RecordedPaymentStatus records={booking.report_records} />
           {/* Action Feedback Alerts */}
           {actionMsg && (
             <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800 shadow-xs">
@@ -1083,7 +1092,7 @@ export default function BookingDetailPage() {
                                         )}
                                       </div>
                                       <span className="font-bold text-dash-text shrink-0">
-                                        {formatExact(price, booking.currency)}
+                                        {formatDisplayCurrency(price, booking.currency)}
                                       </span>
                                     </div>
                                   );
@@ -1284,17 +1293,17 @@ export default function BookingDetailPage() {
                       />
                       <DetailField
                         label="Supplier Net Payable"
-                        value={formatDisplayCurrency(booking.supplier_net_payable, booking.supplier_breakdown?.currency ?? booking.currency)}
+                        value={formatDisplayCurrency(booking.supplier_net_payable, booking.supplier_breakdown?.currency || financialCurrency)}
                       />
                       {booking.booking_source === "agent" && (
                         <DetailField
                           label="Agent Commission Payable"
-                          value={formatDisplayCurrency(booking.agent_commission_amount, booking.supplier_breakdown?.currency ?? booking.currency)}
+                          value={formatDisplayCurrency(booking.agent_commission_amount, financialCurrency)}
                         />
                       )}
                       <DetailField
                         label="Tourvaa Gross Revenue"
-                        value={formatDisplayCurrency(booking.tourvaa_net_revenue, booking.supplier_breakdown?.currency ?? booking.currency)}
+                        value={formatDisplayCurrency(booking.tourvaa_net_revenue, financialCurrency)}
                         highlight
                       />
                     </div>
@@ -1314,7 +1323,7 @@ export default function BookingDetailPage() {
                     <div className="grid gap-3 sm:grid-cols-2">
                       <DetailField
                         label="Supplier Gross Amount"
-                        value={formatExact(booking.supplier_breakdown.gross_amount, booking.supplier_breakdown.currency)}
+                        value={formatDisplayCurrency(booking.supplier_breakdown.gross_amount, booking.supplier_breakdown.currency)}
                       />
                       <DetailField
                         label="Commission to Tourvaa"
@@ -1322,11 +1331,11 @@ export default function BookingDetailPage() {
                       />
                       <DetailField
                         label="Commission Amount"
-                        value={formatExact(booking.supplier_breakdown.commission_amount, booking.supplier_breakdown.currency)}
+                        value={formatDisplayCurrency(booking.supplier_breakdown.commission_amount, booking.supplier_breakdown.currency)}
                       />
                       <DetailField
                         label="Supplier Net Payable"
-                        value={formatExact(booking.supplier_breakdown.net_payable, booking.supplier_breakdown.currency)}
+                        value={formatDisplayCurrency(booking.supplier_breakdown.net_payable, booking.supplier_breakdown.currency)}
                         highlight
                       />
                       <DetailField
@@ -1359,12 +1368,21 @@ export default function BookingDetailPage() {
                     subtitle="B2B travel partner commission and settlement terms"
                   >
                     <div className="grid gap-3 sm:grid-cols-2">
+                      {booking.agent_payment_summary.commission_before_cap && (
+                        <p className="col-span-full text-sm font-semibold text-amber-800">
+                          Commission cap applied · Before cap {formatDisplayCurrency(booking.agent_payment_summary.commission_before_cap, booking.agent_payment_summary.commission_currency)}
+                          {booking.agent_payment_summary.commission_cap_reduction && <> / Reduction {formatDisplayCurrency(booking.agent_payment_summary.commission_cap_reduction, booking.agent_payment_summary.commission_currency)}</>}
+                        </p>
+                      )}
+                      {booking.agent_payment_summary.is_reserved && booking.agent_payment_summary.commission_reversed && (
+                        <DetailField label="Commission Payable to Agent" value={formatDisplayCurrency(booking.agent_payment_summary.commission_payable, booking.agent_payment_summary.commission_currency)} />
+                      )}
                       <DetailField label="Agent Transaction Type" value={booking.agent_payment_summary.transaction_type} />
                       {booking.agent_payment_summary.is_reserved ? (
                         <>
                           <DetailField
                             label="Total Booking Amount"
-                            value={formatExact(booking.agent_payment_summary.total_booking_amount, booking.agent_payment_summary.currency)}
+                            value={formatDisplayCurrency(booking.agent_payment_summary.total_booking_amount, booking.agent_payment_summary.currency)}
                           />
                           <DetailField
                             label="Agent Commission"
@@ -1372,12 +1390,12 @@ export default function BookingDetailPage() {
                           />
                           <DetailField
                             label="Agent Price After Commission"
-                            value={formatExact(booking.agent_payment_summary.agent_price_after_commission, booking.agent_payment_summary.currency)}
+                            value={reversedQuote?.afterCommission ?? formatDisplayCurrency(booking.agent_payment_summary.agent_price_after_commission, booking.agent_payment_summary.currency)}
                             highlight
                           />
                           <DetailField
-                            label="Agent Commission Amount"
-                            value={formatExact(booking.agent_payment_summary.commission_amount, booking.agent_payment_summary.commission_currency)}
+                            label={booking.agent_payment_summary.commission_estimate ? "Estimated Agent Commission" : "Agent Commission Amount"}
+                            value={reversedQuote?.commission ?? formatDisplayCurrency(booking.agent_payment_summary.commission_amount, booking.agent_payment_summary.commission_currency)}
                           />
                           <DetailField
                             label="Invoice Status"
@@ -1393,18 +1411,18 @@ export default function BookingDetailPage() {
                           />
                           <DetailField
                             label="Amount Paid by Agent"
-                            value={formatExact(booking.agent_payment_summary.amount_paid, booking.agent_payment_summary.currency)}
+                            value={formatDisplayCurrency(booking.agent_payment_summary.amount_paid, booking.agent_payment_summary.currency)}
                           />
                         </>
                       ) : (
                         <>
                           <DetailField
                             label="Total Booking Amount"
-                            value={formatExact(booking.agent_payment_summary.total_booking_amount, booking.agent_payment_summary.currency)}
+                            value={formatDisplayCurrency(booking.agent_payment_summary.total_booking_amount, booking.agent_payment_summary.currency)}
                           />
                           <DetailField
                             label="Amount Paid by Agent"
-                            value={formatExact(booking.agent_payment_summary.amount_paid, booking.agent_payment_summary.currency)}
+                            value={formatDisplayCurrency(booking.agent_payment_summary.amount_paid, booking.agent_payment_summary.currency)}
                           />
                           <DetailField
                             label="Agent Commission"
@@ -1412,16 +1430,16 @@ export default function BookingDetailPage() {
                           />
                           <DetailField
                             label="Commission Amount"
-                            value={formatExact(booking.agent_payment_summary.commission_amount, booking.agent_payment_summary.commission_currency)}
+                            value={reversedQuote?.commission ?? formatDisplayCurrency(booking.agent_payment_summary.commission_amount, booking.agent_payment_summary.commission_currency)}
                           />
                           <DetailField
                             label="Agent Price After Commission"
-                            value={formatExact(booking.agent_payment_summary.agent_price_after_commission, booking.agent_payment_summary.currency)}
+                            value={reversedQuote?.afterCommission ?? formatDisplayCurrency(booking.agent_payment_summary.agent_price_after_commission, booking.agent_payment_summary.currency)}
                             highlight
                           />
                           <DetailField
                             label="Commission Payable to Agent"
-                            value={formatExact(booking.agent_payment_summary.commission_payable, booking.agent_payment_summary.commission_currency)}
+                            value={formatDisplayCurrency(booking.agent_payment_summary.commission_payable, booking.agent_payment_summary.commission_currency)}
                           />
                           <DetailField
                             label="Commission Status"
@@ -1477,7 +1495,7 @@ export default function BookingDetailPage() {
                               {p.created_at ? new Date(p.created_at).toLocaleString() : "-"}
                             </td>
                             <td className="py-3 text-right font-bold text-dash-text">
-                              {formatExact(p.total_amount, booking.currency)}
+                              {formatDisplayCurrency(p.total_amount, p.currency || booking.currency)}
                             </td>
                             <td className="py-3 text-right pr-1">
                               <BookingStatusBadge value={p.payment_status} />

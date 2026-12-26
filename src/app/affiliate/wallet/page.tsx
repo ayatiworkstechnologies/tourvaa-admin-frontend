@@ -15,7 +15,7 @@ function typeCls(type: string) {
 
 export default function AffiliateWalletPage() {
   const toast = useToast();
-  const { formatExact: money } = useCurrency();
+  const { formatRecord: money, formatTotal } = useCurrency();
   const [summary, setSummary] = useState<AffiliateWalletSummary | null>(null);
   const [transactions, setTransactions] = useState<AffiliateWalletTransaction[]>([]);
   const [loading, setLoading] = useState(true);
@@ -42,6 +42,11 @@ export default function AffiliateWalletPage() {
 
   useEffect(() => { void load(); }, [load]);
 
+  function balance(field: "available_balance" | "pending_payout_balance" | "paid_lifetime" | "lifetime_earnings") {
+    if (!summary?.balances_by_currency) return "-";
+    return formatTotal(summary.balances_by_currency.map(row => ({ amount: row[field], currency: row.currency })));
+  }
+
   const columns: DataTableColumn<AffiliateWalletTransaction>[] = [
     {
       key: "no",
@@ -64,14 +69,14 @@ export default function AffiliateWalletPage() {
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[
-          { label: "Available Balance", value: summary?.available_balance, tone: "text-purple-700 bg-purple-50" },
-          { label: "Held (Pending Payout)", value: summary?.pending_payout_balance, tone: "text-amber-700 bg-amber-50" },
-          { label: "Paid Lifetime", value: summary?.paid_lifetime, tone: "text-emerald-700 bg-emerald-50" },
-          { label: "Lifetime Earnings", value: summary?.lifetime_earnings, tone: "text-dash-brand bg-[#E7F5FF]" },
+          { label: "Available Balance", value: balance("available_balance"), tone: "text-purple-700 bg-purple-50" },
+          { label: "Held (Pending Payout)", value: balance("pending_payout_balance"), tone: "text-amber-700 bg-amber-50" },
+          { label: "Paid Lifetime", value: balance("paid_lifetime"), tone: "text-emerald-700 bg-emerald-50" },
+          { label: "Lifetime Earnings", value: balance("lifetime_earnings"), tone: "text-dash-brand bg-[#E7F5FF]" },
         ].map(({ label, value, tone }) => (
           <div key={label} className="rounded-xl border border-dash-border bg-white p-5 shadow-sm">
             <p className="text-xs font-bold uppercase text-dash-muted">{label}</p>
-            <p className={`mt-2 inline-flex rounded-lg px-2 py-1 text-xl font-black ${tone}`}>{loading ? "…" : money(value ?? "0")}</p>
+            <p className={`mt-2 inline-flex rounded-lg px-2 py-1 text-xl font-black ${tone}`}>{loading ? "…" : value}</p>
           </div>
         ))}
       </div>

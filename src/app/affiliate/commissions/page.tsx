@@ -8,11 +8,12 @@ import { useAuthContext } from "@/providers/AuthProvider";
 import { useToast } from "@/hooks/useToast";
 import { useCurrency } from "@/hooks/useCurrency";
 
-type CommissionSummary = { total_commission?: number; paid_commission?: number; pending_commission?: number; available_commission?: number; currency?: string };
+import type { CommissionTotals } from "@/lib/api/services/affiliateService";
+type CommissionSummary = { commissions_by_currency?: CommissionTotals[] };
 
 export default function CommissionsPage() {
   const toast = useToast();
-  const { format } = useCurrency();
+  const { formatTotal } = useCurrency();
   const { dashboard } = useAuthContext();
   const affiliateId = dashboard?.user?.affiliate_id ?? null;
   const [summary, setSummary] = useState<CommissionSummary>({});
@@ -34,13 +35,16 @@ export default function CommissionsPage() {
     void load();
   }, [affiliateId, toast]);
 
-  const fmt = (value: number | undefined) => format(value, summary.currency || "USD");
+  const fmt = (field: Exclude<keyof CommissionTotals, "currency">) =>
+    summary.commissions_by_currency
+      ? formatTotal(summary.commissions_by_currency.map(row => ({ amount: row[field], currency: row.currency })))
+      : "-";
 
   const cards = [
-    { label: "Total Commission Earned", value: fmt(summary.total_commission), color: "text-purple-700 bg-purple-50", icon: Coins },
-    { label: "Available for Payout", value: fmt(summary.available_commission), color: "text-sky-700 bg-sky-50", icon: Coins },
-    { label: "Commission Paid Out", value: fmt(summary.paid_commission), color: "text-emerald-700 bg-emerald-50", icon: Banknote },
-    { label: "Pending Commission", value: fmt(summary.pending_commission), color: "text-amber-700 bg-amber-50", icon: Coins },
+    { label: "Total Commission Earned", value: fmt("total_commission"), color: "text-purple-700 bg-purple-50", icon: Coins },
+    { label: "Available for Payout", value: fmt("available_commission"), color: "text-sky-700 bg-sky-50", icon: Coins },
+    { label: "Commission Paid Out", value: fmt("paid_commission"), color: "text-emerald-700 bg-emerald-50", icon: Banknote },
+    { label: "Pending Commission", value: fmt("pending_commission"), color: "text-amber-700 bg-amber-50", icon: Coins },
   ];
 
   return (

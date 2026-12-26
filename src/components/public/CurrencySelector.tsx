@@ -46,7 +46,7 @@ export default function CurrencySelector({
   // set as the storefront header and footer.
   useEffect(() => {
     let active = true;
-    fetchPublicCountries()
+    fetchPublicCountries(false, true)
       .then((items) => {
         if (active) setActiveCountries(items);
       })
@@ -82,9 +82,7 @@ export default function CurrencySelector({
     const activeCurrencyCodes = new Set(
       activeCountries.map((country) => country.currency_code?.toUpperCase()).filter(Boolean),
     );
-    const allowed = activeCurrencyCodes.size
-      ? list.filter((currency) => activeCurrencyCodes.has(currency.code.toUpperCase()))
-      : list;
+    const allowed = list.filter((currency) => activeCurrencyCodes.has(currency.code.toUpperCase()));
     if (!search.trim()) return allowed;
     const q = search.toLowerCase();
     return allowed.filter(

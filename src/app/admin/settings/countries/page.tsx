@@ -498,7 +498,8 @@ function CountriesPageContent() {
           ))}
         </div>
 
-        {/* Tab content */}
+        {activeTab === "countries" && <p className="mb-3 text-sm text-dash-muted">Active countries appear in the website currency menu when their currency is enabled. Search and CMS country selection remain available.</p>}
+        {activeTab === "currencies" && <p className="mb-3 text-sm text-dash-muted">These switches control currency codes in the website menu. Disabling a code hides all menu entries using it.</p>}
         {activeTab === "countries" && <CountriesTab canCreate={canCreateCountries} canEdit={canEditCountries} canDisableAll={canDisableCountries} />}
         {activeTab === "states" && <StatesTab canCreate={canCreateCountries} canEdit={canEditCountries} />}
         {activeTab === "cities" && <CitiesTab canCreate={canCreateCities} canEdit={canEditCities} />}

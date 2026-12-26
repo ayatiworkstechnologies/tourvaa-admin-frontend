@@ -2,6 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element */
 
+import { useContentBlock } from "@/hooks/useContentBlock";
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -151,6 +152,20 @@ function DealRail({ title, deals, loading }: { title: string; deals: DealCardIte
 }
 
 export default function DealsPage() {
+  const live = useContentBlock<Record<string, string>>("tour_deals_page", {});
+  const [draft, setDraft] = useState<Record<string, string>>();
+  const copy = draft ?? live;
+  useEffect(() => {
+    if (window.parent === window || new URLSearchParams(location.search).get("cms_preview") !== "deals") return;
+    const receive = (event: MessageEvent) => {
+      if (event.origin !== location.origin || event.source !== window.parent || event.data?.type !== "tourvaa:deals-preview") return;
+      const data = event.data.data;
+      if (data && typeof data === "object" && Object.values(data).every(value => typeof value === "string")) setDraft(data);
+    };
+    window.addEventListener("message", receive);
+    window.parent.postMessage("tourvaa:deals-preview:ready", location.origin);
+    return () => window.removeEventListener("message", receive);
+  }, []);
   const [deals, setDeals] = useState<DealCardItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -179,16 +194,16 @@ export default function DealsPage() {
       <section className="mx-auto max-w-[1400px] px-4 pt-4 sm:px-6 sm:pt-6">
         <div className="relative overflow-hidden rounded-[20px] bg-pub-primary px-6 py-12 text-white shadow-lg sm:rounded-[28px] sm:px-10 sm:py-16">
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_85%_15%,rgba(255,255,255,0.16),transparent_32%),radial-gradient(circle_at_5%_100%,rgba(255,255,255,0.10),transparent_38%)]" />
-          <div className="relative max-w-2xl"><h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Tour deals</h1><p className="mt-3 max-w-xl text-sm leading-relaxed text-white/90 sm:text-base">Discover current offers selected by Tourvaa. Every card below comes from an active, published deal assignment.</p>{!loading && deals.length > 0 && <p className="mt-5 text-sm font-semibold text-white">{deals.length} live {deals.length === 1 ? "deal" : "deals"} available now</p>}</div>
+          <div className="relative max-w-2xl"><h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{copy.title || "Tour deals"}</h1><p className="mt-3 max-w-xl text-sm leading-relaxed text-white/90 sm:text-base">{copy.subtitle || "Discover current offers selected by Tourvaa. Every card below comes from an active, published deal assignment."}</p>{!loading && deals.length > 0 && <p className="mt-5 text-sm font-semibold text-white">{deals.length} live {deals.length === 1 ? "deal" : "deals"} available now</p>}</div>
         </div>
       </section>
 
-      <DealRail title="Current deals" deals={deals} loading={loading} />
+      <DealRail title={copy.section_title || "Current deals"} deals={deals} loading={loading} />
 
       {!loading && deals.length === 0 && <section className="mx-auto max-w-[1400px] px-4 pt-10 sm:px-6 sm:pt-14"><div className="rounded-2xl border border-slate-200 bg-slate-50 px-6 py-12 text-center"><h2 className="text-xl font-bold text-slate-900">No active deals right now</h2><p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-slate-600">New offers appear here after Tourvaa activates a deal for a published tour.</p><Link href="/tours" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-pub-primary px-5 py-3 text-sm font-bold text-white transition hover:bg-pub-primary-dark active:translate-y-px">Browse all tours <ArrowRight size={15} /></Link></div></section>}
       {failed && <p role="status" className="mx-auto mt-8 max-w-[1400px] px-4 text-center text-sm text-slate-600 sm:px-6">Deals could not be refreshed. Please try again shortly.</p>}
 
-      <section className="mx-auto max-w-[1400px] px-4 pt-10 sm:px-6 sm:pt-12"><div className="flex flex-col items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/75 px-5 py-3.5 text-xs text-slate-600 sm:flex-row"><div className="flex items-center gap-2 font-medium"><Lightbulb size={15} className="shrink-0 text-amber-500" /><span>Deals are shown only while the related tour is published and the offer is active.</span></div><Link href="/tours" className="font-semibold text-pub-secondary hover:underline">Browse all tours</Link></div></section>
+      <section className="mx-auto max-w-[1400px] px-4 pt-10 sm:px-6 sm:pt-12"><div className="flex flex-col items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/75 px-5 py-3.5 text-xs text-slate-600 sm:flex-row"><div className="flex items-center gap-2 font-medium"><Lightbulb size={15} className="shrink-0 text-amber-500" /><span>{copy.notice || "Deals are shown only while the related tour is published and the offer is active."}</span></div><Link href="/tours" className="font-semibold text-pub-secondary hover:underline">{copy.button || "Browse all tours"}</Link></div></section>
       <div className="mt-8 sm:mt-12"><HomeNewsletterBanner /></div>
     </main>
   );

@@ -23,7 +23,7 @@ export default function PayoutMethodsPage() {
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ method_type: "bank_transfer", account_holder_name: "", bank_name: "", account_number: "", ifsc: "", swift_code: "", bank_country: "", paypal_email: "", is_default: false });
+  const [form, setForm] = useState({ method_type: "bank_transfer", account_holder_name: "", bank_name: "", account_number: "", ifsc: "", swift_code: "", bank_country: "", is_default: false });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -46,7 +46,7 @@ export default function PayoutMethodsPage() {
       await createPayoutMethod(form);
       toast.success("Payout method added.");
       setShowForm(false);
-      setForm({ method_type: "bank_transfer", account_holder_name: "", bank_name: "", account_number: "", ifsc: "", swift_code: "", bank_country: "", paypal_email: "", is_default: false });
+      setForm({ method_type: "bank_transfer", account_holder_name: "", bank_name: "", account_number: "", ifsc: "", swift_code: "", bank_country: "", is_default: false });
       await load();
     } catch (e) {
       toast.error(getApiErrorMessage(e) || "Could not add payout method.");
@@ -96,20 +96,12 @@ export default function PayoutMethodsPage() {
               <label className={labelCls}>Method Type</label>
               <select value={form.method_type} onChange={(e) => setForm((f) => ({ ...f, method_type: e.target.value }))} className={inputCls}>
                 <option value="bank_transfer">Bank Transfer</option>
-                <option value="paypal">PayPal</option>
               </select>
             </div>
-            {form.method_type === "paypal" ? (
-              <div>
-                <label className={labelCls}>PayPal Email</label>
-                <input value={form.paypal_email} onChange={(e) => setForm((f) => ({ ...f, paypal_email: e.target.value }))} className={inputCls} />
-              </div>
-            ) : (
               <div>
                 <label className={labelCls}>Account Holder Name</label>
                 <input value={form.account_holder_name} onChange={(e) => setForm((f) => ({ ...f, account_holder_name: e.target.value }))} className={inputCls} />
               </div>
-            )}
             {form.method_type === "bank_transfer" && (
               <>
                 <div>
@@ -166,7 +158,7 @@ export default function PayoutMethodsPage() {
                   {m.is_default && <span className="inline-flex items-center gap-1 rounded-full bg-purple-50 px-2 py-0.5 text-xs font-bold text-purple-700"><Star size={10} /> Default</span>}
                 </div>
                 <p className="mt-0.5 text-xs text-dash-muted">
-                  {m.method_type === "paypal" ? m.paypal_email : `${m.bank_name || ""} · ${m.account_number_masked}`}
+                  {`${m.bank_name || ""} · ${m.account_number_masked}`}
                 </p>
               </div>
               <div className="flex gap-2">

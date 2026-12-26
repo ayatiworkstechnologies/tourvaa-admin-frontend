@@ -15,12 +15,12 @@ type AgentProfile = {
 };
 
 export default function AgentCommissionTab() {
-  const { formatExact } = useCurrency();
+  const { format } = useCurrency();
   const [profile, setProfile] = useState<AgentProfile | null>(null);
   const [commissionType, setCommissionType] = useState<"percentage" | "fixed">("percentage");
   const [commissionValue, setCommissionValue] = useState("");
   const [calcAmount, setCalcAmount] = useState("");
-  const [calcResult, setCalcResult] = useState<{ gross_amount: string; commission_amount: string; currency?: string } | null>(null);
+  const [calcResult, setCalcResult] = useState<{ gross_amount: string; commission_amount: string; amount_after_commission?: string; currency?: string } | null>(null);
   const [calcLoading, setCalcLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState("");
@@ -180,7 +180,7 @@ even if the same or similar experience is listed on Tourvaa
           <Calculator size={16} /> Commission Calculator
         </h3>
         <p className="mt-1 text-xs text-dash-muted">
-          Simulate what you would earn based on your approved commission rate for any tour booking value.
+          Enter the storefront total after discounts, including add-ons and fees. Your approved rate applies to payments received after refunds.
         </p>
 
         <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -207,9 +207,10 @@ even if the same or similar experience is listed on Tourvaa
           <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
             You will earn{" "}
             <strong className="font-black text-emerald-700">
-              {formatExact(calcResult.commission_amount, calcResult.currency || "USD")}
+              {format(calcResult.commission_amount, calcResult.currency || "USD")}
             </strong>{" "}
-            on a {formatExact(calcResult.gross_amount, calcResult.currency || "USD")} booking.
+            on a {format(calcResult.gross_amount, calcResult.currency || "USD")} booking.
+            {calcResult.amount_after_commission && <> After commission <strong>{format(calcResult.amount_after_commission, calcResult.currency || "USD")}</strong>.</>}
           </div>
         )}
       </div>

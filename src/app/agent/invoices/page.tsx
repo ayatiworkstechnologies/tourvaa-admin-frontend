@@ -47,7 +47,7 @@ function Pill({ status, children }: { status?: string; children: React.ReactNode
 }
 
 export default function AgentInvoicesPage() {
-  const { format } = useCurrency();
+  const { formatRecord: format } = useCurrency();
   const money = (value: string | number | undefined, currency = "USD") =>
     value || value === 0 ? format(value, currency) : "-";
   const [invoices, setInvoices] = useState<Invoice[]>([]);

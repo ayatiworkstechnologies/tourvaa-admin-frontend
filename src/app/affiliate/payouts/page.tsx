@@ -21,7 +21,7 @@ function statusCls(s: string) {
 
 export default function AffiliatePayoutsPage() {
   const toast = useToast();
-  const { formatExact: money } = useCurrency();
+  const { formatRecord: money } = useCurrency();
   const [payouts, setPayouts] = useState<AffiliatePayout[]>([]);
   const [summary, setSummary] = useState<AffiliateWalletSummary | null>(null);
   const [loading, setLoading] = useState(true);

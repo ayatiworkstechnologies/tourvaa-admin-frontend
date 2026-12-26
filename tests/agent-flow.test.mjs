@@ -72,7 +72,7 @@ check("shared booking page keeps agent-only customer and commercial controls gat
 check("public agent booking uses the selected customer as primary traveller", publicBooking.includes("const leadName = isAgent ? agentCustomerName : selfBookingName") && publicBooking.includes("passenger.firstName = first"));
 check("public agent booking never prefills the agent as the traveller", publicBooking.includes('const selfBookingName = isCustomer ? user?.name || "" : ""'));
 check("agent booking submits commercial controls only through the agent payload branch", publicBooking.includes("...(isAgent ? {") && publicBooking.includes("agent_markup:") && publicBooking.includes("agent_reference:") && publicBooking.includes("agent_payment_method:"));
-check("agent checkout excludes promo controls and promo payloads", publicBooking.includes("!isAgent && <div") && publicBooking.includes("promo_code: !isAgent && promoApplied"));
+check("agent checkout excludes promo controls and promo payloads", publicBooking.includes("!isAgent && <div") && publicBooking.includes('const quotedPromoCode = !isAgent && promoApplied ? promoCode.trim() : ""') && publicBooking.includes("promo_code: !isAgent && promoValidated ? promoCode.trim()"));
 check("existing customer email can be linked to the agent", publicBooking.includes('api.post("/customers/link"'));
 
 const customers = read("src/app/agent/customers/page.tsx");

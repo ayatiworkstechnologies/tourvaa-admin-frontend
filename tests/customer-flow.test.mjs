@@ -22,9 +22,9 @@ console.log("\n=== Customer Booking Flow ===\n");
 
 const search = read("src/components/public/HeroFilterBar.tsx");
 const homepageHero = read("src/components/public/home/HeroSection.tsx");
-check("homepage destination filter uses the active country API list", homepageHero.includes("fetchPublicCountries()") && homepageHero.includes("setSearchCountries(data)") && homepageHero.includes("countries={searchCountries}") && search.includes("return countries.filter((c) => c.country_name.toLowerCase().includes(q))") && search.includes("filtered.map((country, index)"));
+check("homepage destination filter uses the active country API list", homepageHero.includes("fetchPublicCountries(true)") && homepageHero.includes("setSearchCountries(data)") && homepageHero.includes("countries={searchCountries}") && search.includes("return countries.filter((c) => c.country_name.toLocaleLowerCase().includes(q))") && search.includes("filtered.map((country, index)"));
 check("homepage destination filter lists every country, ones with tours first", search.includes("[...countries].sort((a, b) => (b.tour_count ?? 0) - (a.tour_count ?? 0)") && search.includes("More countries"));
-check("search preserves travel date", search.includes('params.set("travel_date"'));
+check("search preserves the travel date as its departure month", search.includes("const departureMonth = travelDateToMonth(travelDate);") && search.includes('params.set("departure_month", departureMonth)'));
 check("search preserves adult count", search.includes('params.set("adults"'));
 check("search preserves child count", search.includes('params.set("children"'));
 
@@ -200,15 +200,20 @@ check(
     portalAuthPage.includes('await api.post("/auth/logout").catch(() => {})'),
 );
 const pricingTab = read("src/components/tours/TourPricingTab.tsx");
+// The staged arithmetic lives in adminPricingPreview.ts; its unit test pins the 900 -> 810 -> 729 example.
+const pricingPreview = read("src/lib/tours/adminPricingPreview.ts");
+const pricingPreviewTest = read("tests/unit/adminPricingPreview.test.ts");
 check(
   "markup screen includes supplier commission in the staged profit calculation",
-  pricingTab.includes("function markupFinancials") &&
-    pricingTab.includes("supplierCommissionPercent") &&
+  pricingTab.includes("calculateAdminPricingPreview(") &&
+    pricingPreview.includes("export function calculateAdminPricingPreview") &&
+    pricingPreview.includes("supplierCommissionPercent") &&
+    pricingPreview.includes("const supplierPayout = money(supplierPriceToTourvaa * (1 - supplierCommissionPercent / 100))") &&
+    pricingPreview.includes("const commissionAmount = money(supplierPriceToTourvaa - supplierPayout)") &&
+    pricingPreview.includes("grossProfit") &&
+    pricingPreviewTest.includes("expect(tenPercentCommission.supplierPayout).toBe(729)") &&
     pricingTab.includes("supplierPriceToTourvaa") &&
     pricingTab.includes("supplierPayout") &&
-    pricingTab.includes("commissionAmount") &&
-    pricingTab.includes("grossProfit") &&
-    pricingTab.includes("900 -> 810 -> 729") &&
     pricingTab.includes("Tourvaa Profit") &&
     pricingTab.includes("Profit includes markup and supplier commission"),
 );
@@ -264,9 +269,11 @@ check(
     customerBookingDetail.includes('"/payments/paypal/create-order"'),
 );
 check(
-  "tour detail uses one combined special-offer badge and an authoritative quote summary",
-  detailExperience.includes("Offers Applied – {todaysSpecialOfferLabel}") &&
-    detailExperience.includes("const advertisedOfferPercent = supplierDiscountPercent + tourvaaDiscountPercent;") &&
+  "tour detail uses one Tourvaa special-offer badge and an authoritative quote summary",
+  // The badge shows only the Tourvaa offer; supplier savings stay a separate pre-markup price stage.
+  detailExperience.includes('{hasFixedDiscount ? "Offer available – " : "Offers Applied – "}') &&
+    detailExperience.includes("const todaysSpecialOfferPercent = Number(tour.discount_percentage ?? 0);") &&
+    detailExperience.includes("Today's Special Offer (${todaysSpecialOfferPercent}% Discount)") &&
     detailExperience.includes("supplier_offer_discount_amount") &&
     detailExperience.includes("Customer price after discounts") &&
     detailExperience.includes("You save") &&
@@ -421,7 +428,7 @@ check(
     contactPage.includes("displaySupportCards[0].button_url : bookingSupportHref") &&
     contactPage.includes("href={messageSupportHref}"),
 );
-check("country and catalogue cards show active discount badges", countryToursSection.includes('variant="search"') && (publicTourCard.match(/\{discounted && <DiscountCardBadge percentage=\{tour\.discount_percentage!\} \/>\}/g) || []).length >= 3);
+check("country and catalogue cards show active discount badges", countryToursSection.includes('variant="search"') && (publicTourCard.match(/\{discounted \? <DiscountCardBadge percentage=\{tour\.discount_percentage!\} \/> : hasFixedOffer && <OfferCardBadge \/>\}/g) || []).length >= 3);
 check(
   "supplier-funded offers show the pre-discount storefront price on every public card",
   publicTourCard.includes("tour.storefront_original_price_per_person ?? tour.original_price_per_person") &&

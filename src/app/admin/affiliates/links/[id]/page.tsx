@@ -202,21 +202,18 @@ export default function AdminAffiliateLinkDetailPage() {
                 </div>
               </div>
 
-              <h2 className="mb-4 mt-6 font-bold text-dash-text">Commission Override</h2>
+              <h2 className="mb-4 mt-6 font-bold text-dash-text">Commission Agreement</h2>
               <div className="grid gap-4 sm:grid-cols-3">
                 <div>
                   <label className={labelCls}>Type</label>
                   <select value={form.commission_type_override} onChange={(e) => setForm((f) => ({ ...f, commission_type_override: e.target.value }))} className={inputCls}>
                     <option value="">Use default</option>
-                    <option value="percentage">Percentage</option>
+                    <option value="percentage">Affiliate profile rate</option>
                     <option value="fixed">Fixed</option>
                   </select>
                 </div>
                 {form.commission_type_override === "percentage" && (
-                  <div>
-                    <label className={labelCls}>Percentage</label>
-                    <input value={form.commission_percentage_override} onChange={(e) => setForm((f) => ({ ...f, commission_percentage_override: e.target.value }))} className={inputCls} />
-                  </div>
+                  <p className="text-xs text-dash-muted">The affiliate profile sets the percentage for this link.</p>
                 )}
                 {form.commission_type_override === "fixed" && (
                   <div>

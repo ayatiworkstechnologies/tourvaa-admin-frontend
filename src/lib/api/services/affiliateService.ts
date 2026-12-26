@@ -134,7 +134,24 @@ export type AffiliatePayout = {
   created_at: string;
 };
 
+export type CommissionTotals = {
+  currency: string;
+  total_commission: string;
+  paid_commission: string;
+  pending_commission: string;
+  available_commission: string;
+};
+
+export type WalletBalances = {
+  currency: string;
+  available_balance: string;
+  pending_payout_balance: string;
+  paid_lifetime: string;
+  lifetime_earnings: string;
+};
+
 export type AffiliateWalletSummary = {
+  balances_by_currency?: WalletBalances[];
   affiliate_id: number;
   available_balance: string;
   pending_payout_balance: string;

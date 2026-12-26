@@ -1,5 +1,7 @@
 "use client";
 
+import { bookingCurrencyFormatter, reversedCommissionQuote } from "@/lib/utils/bookingCurrency";
+import { RecordedPaymentStatus, AgentConfirmationDownload } from "@/components/bookings/RecordedPaymentStatus";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { use } from "react";
@@ -32,6 +34,8 @@ type PaymentReference = {
 };
 
 type Booking = {
+  pricing_snapshot?: import("@/lib/utils/bookingCurrency").BookingCurrencySnapshot;
+  report_records?: import("@/lib/api/services/bookingService").RecordedPayments;
   id: number;
   booking_code: string;
   customer_name?: string;
@@ -63,22 +67,7 @@ type Booking = {
   payment_type?: "partial" | "full";
   agent_payment_method?: string | null;
   balance_due_date?: string | null;
-  agent_payment_summary?: {
-    transaction_type: "Full Payment" | "Booking Reserved";
-    is_reserved: boolean;
-    currency: string;
-    commission_currency: string;
-    amount_paid: string;
-    total_booking_amount: string;
-    commission_percentage: string;
-    commission_amount: string;
-    commission_payable: string;
-    commission_status: string;
-    commission_payment_date?: string | null;
-    agent_price_after_commission: string;
-    invoice_status: string;
-    payment_due_date?: string | null;
-  } | null;
+  agent_payment_summary?: import("@/lib/api/services/bookingService").AgentPaymentSummary | null;
   agent_reference?: string | null;
   agent_net_price?: string | number;
   agent_markup?: string | number;
@@ -113,6 +102,7 @@ type Booking = {
 type Invoice = {
   id: number;
   invoice_number?: string;
+  invoice_type?: string;
 };
 
 function dateText(value?: string | null) {
@@ -161,7 +151,11 @@ export default function AgentBookingDetailPage({ params }: { params: Promise<{ i
   const { id } = use(params);
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { format: displayMoney, formatExact: recordedMoney } = useCurrency();
+  const [booking, setBooking] = useState<Booking | null>(null);
+  const currencyDisplay = useCurrency();
+  const recordedMoney = currencyDisplay.formatExact;
+  const displayMoney = bookingCurrencyFormatter(booking?.pricing_snapshot, currencyDisplay);
+  const reversedQuote = reversedCommissionQuote(booking?.agent_payment_summary, booking?.pricing_snapshot, currencyDisplay);
   const money = (value: string | number | undefined, currency = "USD") => {
     if (value === undefined || value === null) return "-";
     const displayed = displayMoney(value, currency);
@@ -170,7 +164,6 @@ export default function AgentBookingDetailPage({ params }: { params: Promise<{ i
       ? displayed
       : <span title={`Recorded settlement amount: ${recorded}`}>{displayed}</span>;
   };
-  const [booking, setBooking] = useState<Booking | null>(null);
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -390,6 +383,9 @@ export default function AgentBookingDetailPage({ params }: { params: Promise<{ i
             <Pill status={booking.booking_status}>{bookingDisplayStatus.label}</Pill>
           </div>
           <div className="flex flex-wrap gap-2">
+            {!(invoice?.invoice_type === "agent_reservation_invoice" &&
+              ["pay_later", "credit", "bank_transfer"].includes(booking.agent_payment_method ?? "")) &&
+              <AgentConfirmationDownload booking={booking} />}
             {payableAmount > 0 && (
               <button type="button" onClick={() => setShowPayment(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#1D4ED8]">
                 <CreditCard size={15} /> Pay Now
@@ -422,6 +418,7 @@ export default function AgentBookingDetailPage({ params }: { params: Promise<{ i
           </div>
         </div>
       </AgentPageHeader>
+      <RecordedPaymentStatus records={booking.report_records} />
 
       {invoiceError && <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-700">{invoiceError}</div>}
       {paymentBanner && (
@@ -480,20 +477,30 @@ export default function AgentBookingDetailPage({ params }: { params: Promise<{ i
             <h2 className="flex items-center gap-2 text-base font-black text-[#10213F]"><CreditCard size={16} className="text-[#2563EB]" /> Agent Payments</h2>
             <div className="mt-4">
               <InfoRow label="Agent Transaction Type" value={booking.agent_payment_summary.transaction_type} />
+              <InfoRow label="Total Booking Amount" value={money(booking.agent_payment_summary.total_booking_amount, booking.agent_payment_summary.currency)} />
+              <InfoRow label="Approved Agent Commission" value={`${booking.agent_payment_summary.commission_percentage}%`} />
+              {booking.agent_payment_summary.commission_base_amount && !booking.agent_payment_summary.commission_reversed && (
+                <InfoRow label={booking.agent_payment_summary.commission_estimate ? "Estimated eligible amount" : "Eligible payments"}
+                  value={money(booking.agent_payment_summary.commission_base_amount, booking.agent_payment_summary.commission_currency)} />
+              )}
+              {booking.agent_payment_summary.commission_before_cap && (
+                <p className="my-2 rounded-lg bg-amber-50 p-3 text-sm font-semibold text-amber-900">
+                  Commission cap applied. The approved rate gives {money(booking.agent_payment_summary.commission_before_cap, booking.agent_payment_summary.commission_currency)}.
+                  {booking.agent_payment_summary.commission_cap_reduction && <> Reduction of {money(booking.agent_payment_summary.commission_cap_reduction, booking.agent_payment_summary.commission_currency)}.</>}
+                  {" "}The limit for this booking is {money(booking.agent_payment_summary.commission_amount, booking.agent_payment_summary.commission_currency)}
+                  {booking.agent_payment_summary.effective_commission_percentage && ` (${booking.agent_payment_summary.effective_commission_percentage}% of the eligible amount)`}.
+                </p>
+              )}
+              <InfoRow label="Agent Price After Commission" value={reversedQuote?.afterCommission ?? money(booking.agent_payment_summary.agent_price_after_commission, booking.agent_payment_summary.currency)} />
+              <InfoRow label={booking.agent_payment_summary.commission_estimate ? "Estimated Agent Commission" : "Agent Commission Amount"} value={reversedQuote?.commission ?? money(booking.agent_payment_summary.commission_amount, booking.agent_payment_summary.commission_currency)} />
+              <InfoRow label="Amount Paid by Agent" value={money(booking.agent_payment_summary.amount_paid, booking.agent_payment_summary.currency)} />
               {booking.agent_payment_summary.is_reserved ? <>
-                <InfoRow label="Total Booking Amount" value={money(booking.agent_payment_summary.total_booking_amount, booking.agent_payment_summary.currency)} />
-                <InfoRow label="Approved Agent Commission" value={`${booking.agent_payment_summary.commission_percentage}%`} />
-                <InfoRow label="Agent Price After Commission" value={money(booking.agent_payment_summary.agent_price_after_commission, booking.agent_payment_summary.currency)} />
-                <InfoRow label="Agent Commission Amount" value={money(booking.agent_payment_summary.commission_amount, booking.agent_payment_summary.commission_currency)} />
+                {booking.agent_payment_summary.commission_reversed && (
+                  <InfoRow label="Commission Payable to Agent" value={money(booking.agent_payment_summary.commission_payable, booking.agent_payment_summary.commission_currency)} />
+                )}
                 <InfoRow label="Invoice Status" value={<Pill status={booking.agent_payment_summary.invoice_status}>{booking.agent_payment_summary.invoice_status.replaceAll("_", " ")}</Pill>} />
                 <InfoRow label="Payment Due Date" value={bookingDetailDate(booking.agent_payment_summary.payment_due_date ?? booking.balance_due_date)} />
-                <InfoRow label="Amount Paid by Agent" value={money(booking.agent_payment_summary.amount_paid, booking.agent_payment_summary.currency)} />
               </> : <>
-                <InfoRow label="Total Booking Amount" value={money(booking.agent_payment_summary.total_booking_amount, booking.agent_payment_summary.currency)} />
-                <InfoRow label="Amount Paid by Agent" value={money(booking.agent_payment_summary.amount_paid, booking.agent_payment_summary.currency)} />
-                <InfoRow label="Approved Agent Commission" value={`${booking.agent_payment_summary.commission_percentage}%`} />
-                <InfoRow label="Agent Price After Commission" value={money(booking.agent_payment_summary.agent_price_after_commission, booking.agent_payment_summary.currency)} />
-                <InfoRow label="Agent Commission Amount" value={money(booking.agent_payment_summary.commission_amount, booking.agent_payment_summary.commission_currency)} />
                 <InfoRow label="Commission Payable to Agent" value={money(booking.agent_payment_summary.commission_payable, booking.agent_payment_summary.commission_currency)} />
                 <InfoRow label="Commission Status" value={<Pill status={booking.agent_payment_summary.commission_status}>{booking.agent_payment_summary.commission_status.replaceAll("_", " ")}</Pill>} />
                 <InfoRow label="Commission Payment Date" value={dateText(booking.agent_payment_summary.commission_payment_date)} />

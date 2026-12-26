@@ -48,7 +48,7 @@ function dateText(value?: string | null) {
 
 export default function AgentPayoutsAdminPage() {
   const toast = useToast();
-  const { code: displayCurrency, formatExact: money } = useCurrency();
+  const { code: displayCurrency, formatRecord: money } = useCurrency();
   const [payouts, setPayouts] = useState<Payout[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("all");

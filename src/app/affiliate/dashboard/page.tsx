@@ -5,10 +5,8 @@ import Link from "next/link";
 import {
   LuArrowRight as ArrowRight,
   LuBanknote as Banknote,
-  LuCircleAlert as AlertCircle,
   LuCircleCheckBig as CheckCircle2,
   LuCoins as Coins,
-  LuFileCheck as FileCheck,
   LuHeadphones as Headphones,
   LuLink2 as Link2,
   LuLock as Lock,
@@ -25,7 +23,8 @@ import { useAuthContext } from "@/providers/AuthProvider";
 import { useCurrency } from "@/hooks/useCurrency";
 import { affiliateApprovalStatus, isApprovedAffiliate } from "@/lib/auth/affiliateAccess";
 
-type Summary = { total_conversions?: number; total_commission?: string; pending_commission?: string; available_commission?: string; currency?: string };
+import type { CommissionTotals } from "@/lib/api/services/affiliateService";
+type Summary = { commissions_by_currency?: CommissionTotals[]; total_conversions?: number; total_commission?: string; pending_commission?: string; available_commission?: string; currency?: string };
 type AffLink = { id: number; ref_code: string; label: string; destination_url: string; is_active: boolean; total_clicks?: number; total_conversions?: number };
 type Conversion = { id: number; booking_code?: string; commission_amount: string; currency: string; status: string; converted_at?: string };
 
@@ -48,7 +47,6 @@ type PendingAffiliateProfile = {
   country_id?: number;
   city_id?: number;
   marketing_info?: unknown;
-  documents?: Array<{ id: number; status?: string }>;
 };
 
 function PendingAffiliateDashboard() {
@@ -65,10 +63,8 @@ function PendingAffiliateDashboard() {
     Boolean(profile.name),
     Boolean(profile.country_id),
     Boolean(profile.marketing_info),
-    Boolean(profile.documents?.length),
   ];
   const completion = Math.round((checks.filter(Boolean).length / checks.length) * 100);
-  const missingDocuments = !profile.documents?.length;
   const status = affiliateApprovalStatus(user);
   const lockedModules = ["Referral Links", "Payout Methods", "Payouts", "Wallet"];
 
@@ -99,10 +95,8 @@ function PendingAffiliateDashboard() {
               <span className="text-2xl font-black text-purple-700">{completion}%</span>
             </div>
             <div className="mt-4 h-2 overflow-hidden rounded-full bg-purple-100"><div className="h-full rounded-full bg-purple-600" style={{ width: `${completion}%` }} /></div>
-            {missingDocuments && <p className="mt-4 flex items-center gap-2 rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-800"><AlertCircle size={17} /> Verification documents are still missing.</p>}
             <div className="mt-5 flex flex-col gap-3 sm:flex-row">
               <Link href="/affiliate/profile" className="inline-flex items-center justify-center gap-2 rounded-xl bg-purple-600 px-5 py-3 text-sm font-bold text-white"><Megaphone size={16} /> Complete profile</Link>
-              <Link href="/affiliate/profile?tab=documents" className="inline-flex items-center justify-center gap-2 rounded-xl border border-purple-200 px-5 py-3 text-sm font-bold text-purple-700"><FileCheck size={16} /> Upload documents</Link>
               <Link href="/affiliate/messages" className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-5 py-3 text-sm font-bold text-slate-700"><Headphones size={16} /> Message Tourvaa</Link>
             </div>
           </section>
@@ -110,7 +104,7 @@ function PendingAffiliateDashboard() {
           <section className="rounded-2xl border border-purple-100 bg-white p-6 shadow-sm">
             <h2 className="text-lg font-black text-[#3B0764]">What happens next?</h2>
             <ol className="mt-4 space-y-4 text-sm text-slate-600">
-              <li><b className="text-slate-900">1. Submit details.</b> Complete your profile and documents.</li>
+              <li><b className="text-slate-900">1. Submit details.</b> Submit your profile for review.</li>
               <li><b className="text-slate-900">2. Tourvaa reviews.</b> We may request more information.</li>
               <li><b className="text-slate-900">3. Referral tools unlock.</b> You will receive an email and notification.</li>
             </ol>
@@ -132,7 +126,7 @@ function PendingAffiliateDashboard() {
 
 function ApprovedAffiliateDashboard() {
   const { dashboard } = useAuthContext();
-  const { formatCompact, format } = useCurrency();
+  const { formatTotal, format } = useCurrency();
   const [summary, setSummary] = useState<Summary>({});
   const [links, setLinks] = useState<AffLink[]>([]);
   const [conversions, setConversions] = useState<Conversion[]>([]);
@@ -160,11 +154,16 @@ function ApprovedAffiliateDashboard() {
     void load();
   }, [affiliateId]);
 
+  function commission(field: "total_commission" | "pending_commission" | "available_commission") {
+    if (!summary.commissions_by_currency) return "-";
+    return formatTotal(summary.commissions_by_currency.map(row => ({ amount: row[field], currency: row.currency })));
+  }
+
   const stats = [
     { label: "Total Clicks", value: links.reduce((total, link) => total + Number(link.total_clicks || 0), 0), icon: MousePointerClick, color: "text-blue-600 bg-blue-50" },
     { label: "Conversions", value: summary.total_conversions ?? conversions.length, icon: TrendingUp, color: "text-emerald-600 bg-emerald-50" },
-    { label: "Total Commission", value: formatCompact(summary.total_commission, summary.currency || "USD"), icon: Coins, color: "text-purple-600 bg-purple-50" },
-    { label: "Available to Payout", value: formatCompact(summary.available_commission, summary.currency || "USD"), icon: WalletCards, color: "text-amber-600 bg-amber-50" },
+    { label: "Total Commission", value: commission("total_commission"), icon: Coins, color: "text-purple-600 bg-purple-50" },
+    { label: "Available to Payout", value: commission("available_commission"), icon: WalletCards, color: "text-amber-600 bg-amber-50" },
   ];
   const totalClicks = links.reduce((total, link) => total + Number(link.total_clicks || 0), 0);
   const activeLinks = links.filter((link) => link.is_active).length;
@@ -233,7 +232,7 @@ function ApprovedAffiliateDashboard() {
           <div className="mt-5 grid gap-3 sm:grid-cols-3">
             <div className="rounded-xl bg-dash-bg p-4"><p className="text-xs font-bold uppercase text-dash-subtle">Click-throughs</p><p className="mt-1 text-xl font-black text-dash-text">{totalClicks}</p></div>
             <div className="rounded-xl bg-dash-bg p-4"><p className="text-xs font-bold uppercase text-dash-subtle">Conversion rate</p><p className="mt-1 text-xl font-black text-dash-text">{conversionRate}%</p></div>
-            <div className="rounded-xl bg-dash-bg p-4"><p className="text-xs font-bold uppercase text-dash-subtle">Pending review</p><p className="mt-1 text-xl font-black text-dash-text">{formatCompact(summary.pending_commission, summary.currency || "USD")}</p></div>
+            <div className="rounded-xl bg-dash-bg p-4"><p className="text-xs font-bold uppercase text-dash-subtle">Pending review</p><p className="mt-1 text-xl font-black text-dash-text">{commission("pending_commission")}</p></div>
           </div>
         </div>
         <div className="rounded-2xl border border-purple-100 bg-[#FCFAFF] p-5 shadow-sm">

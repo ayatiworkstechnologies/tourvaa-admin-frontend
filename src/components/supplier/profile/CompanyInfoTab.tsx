@@ -71,6 +71,7 @@ export default function CompanyInfoTab({ onSaved }: { onSaved?: () => void }) {
   const { refreshSession, logout } = useAuthContext();
 
   // company form
+  const [landlineCountry, setLandlineCountry] = useState<CountryCode>();
   const [landline, setLandline] = useState("");
   const [form, setForm] = useState<CompanyForm>({
     profile_image: "",
@@ -167,7 +168,7 @@ export default function CompanyInfoTab({ onSaved }: { onSaved?: () => void }) {
 
   async function saveCompany(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const normalizedLandline = normalizeLandline(landline, phoneCountryIso);
+    const normalizedLandline = normalizeLandline(landline, landlineCountry ?? phoneCountryIso);
     if (normalizedLandline === undefined) { toast.error(LANDLINE_ERROR); return; }
     if (!e.currentTarget.reportValidity()) return;
     const phone = combinePhone(dialCodeForIso(phoneCountryIso), phoneNumber);
@@ -311,6 +312,7 @@ export default function CompanyInfoTab({ onSaved }: { onSaved?: () => void }) {
 
           {/* Mobile */}
           <CountryPhoneInput
+            hasLandlineField
             countryIso={phoneCountryIso}
             number={phoneNumber}
             onCountryChange={setPhoneCountryIso}
@@ -318,7 +320,7 @@ export default function CompanyInfoTab({ onSaved }: { onSaved?: () => void }) {
             required
             helpText={mobileHelp}
           />
-          <LandlineInput value={landline} onChange={setLandline} />
+          <LandlineInput country={landlineCountry ?? phoneCountryIso} onCountryChange={setLandlineCountry} value={landline} onChange={setLandline} />
 
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block"><span className="mb-1 block text-xs font-bold uppercase text-dash-muted">Trading / Business Name <span className="normal-case font-normal">(if different)</span></span><input value={form.trading_name} onChange={e => set("trading_name", e.target.value)} className="w-full rounded-xl border border-dash-border px-3 py-2.5 text-sm" /></label>

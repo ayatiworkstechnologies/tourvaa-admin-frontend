@@ -47,10 +47,10 @@ function formatDateTime(iso?: string | null) {
 
 export function CustomerBookingHistory({ rows }: { rows: BookingHistory[] }) {
   const { hasPermission } = useAuthContext();
-  const { formatExact } = useCurrency();
+  const { formatRecord } = useCurrency();
   const toast = useToast();
   const money = (value: number | string, currency?: string) =>
-    formatExact(Number(value || 0), currency || "USD");
+    formatRecord(Number(value || 0), currency || "USD");
   const canViewTour = hasPermission("tours.view") || hasPermission("view-tours");
 
   const columns: DataTableColumn<BookingHistory>[] = [
@@ -170,10 +170,10 @@ export function CustomerBookingHistory({ rows }: { rows: BookingHistory[] }) {
 }
 
 export function CustomerPaymentHistory({ rows }: { rows: PaymentHistory[] }) {
-  const { formatExact } = useCurrency();
+  const { formatRecord } = useCurrency();
   const toast = useToast();
   const money = (value: number | string, currency?: string) =>
-    formatExact(Number(value || 0), currency || "USD");
+    formatRecord(Number(value || 0), currency || "USD");
 
   const columns: DataTableColumn<PaymentHistory>[] = [
     {

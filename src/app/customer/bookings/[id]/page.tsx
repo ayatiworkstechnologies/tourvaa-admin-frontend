@@ -1,5 +1,6 @@
 "use client";
 
+import { RecordedPaymentStatus } from "@/components/bookings/RecordedPaymentStatus";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -46,6 +47,7 @@ type PaymentReference = {
 };
 
 type Booking = {
+  report_records?: import("@/lib/api/services/bookingService").RecordedPayments;
   id: number;
   has_review?: boolean;
   booking_code: string;
@@ -645,6 +647,7 @@ export default function CustomerBookingDetailPage() {
 
       {!loading && booking && (
         <>
+          <RecordedPaymentStatus records={booking.report_records} />
           {/* Booking header */}
           <div className="relative mb-5 overflow-hidden rounded-2xl border border-blue-100 bg-[linear-gradient(135deg,#ffffff_0%,#f4f8ff_58%,#eaf3ff_100%)] p-5 shadow-[0_12px_32px_rgba(28,78,143,0.08)] sm:p-6 md:mb-6 md:p-7">
             <div className="absolute -right-16 -top-20 h-52 w-52 rounded-full bg-blue-200/30 blur-3xl" aria-hidden="true" />

@@ -10,7 +10,7 @@ vi.mock("@/lib/api/client", () => ({ default: api }));
 vi.mock("next/navigation", () => ({ useParams: () => ({ result: "success" }), useSearchParams: () => searchParams }));
 vi.mock("@/hooks/useCurrency", async () => {
   const { formatCurrency } = await import("@/lib/utils/currency");
-  return { useCurrency: () => ({ formatExact: formatCurrency }) };
+  return { useCurrency: () => ({ formatRecord: formatCurrency }) };
 });
 
 describe("Customer payments", () => {

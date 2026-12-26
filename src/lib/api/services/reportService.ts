@@ -54,7 +54,7 @@ export type AgentReportRow = {
   commission_outstanding: string;
 };
 export type CustomerReportRow = { customer_id: number; customer_name: string; bookings: number; amount: string; pending: string };
-export type ReportAudience = "supplier" | "agent" | "customer";
+export type ReportAudience = "affiliate" | "supplier" | "agent" | "customer";
 export type AudienceOption = { id: number; name: string };
 export type AudienceIdentity = {
   code: string | null;
@@ -64,8 +64,31 @@ export type AudienceIdentity = {
   approval_status: string;
   joined_at: string | null;
 };
-export type AudienceReportRow = (SupplierReportRow | AgentReportRow | CustomerReportRow) & AudienceIdentity;
+export type AudienceReportRow = (SupplierReportRow | AgentReportRow | CustomerReportRow |
+  { affiliate_id: number; affiliate_name: string; bookings: number; amount: string }) & AudienceIdentity & {
+  completed_bookings: number;
+  completed_value: string;
+  partner_earnings: string;
+  supplier_payable: string;
+  paid: string;
+  pending: string;
+  overdue: string;
+  commission_earned: string;
+  commission_paid: string;
+  commission_outstanding: string;
+  commission_overdue: string;
+};
+export type ReportRecord = { status: "pending" | "paid" | "overdue"; reference: string };
+
+export async function saveReportStatus(bookingId: number, audience: ReportAudience, party_id: number, record: ReportRecord) {
+  const response = await api.patch<ApiDataResponse<ReportRecord>>(
+    `/reports/audience/booking/${bookingId}/status`, { audience, party_id, ...record },
+  );
+  return response.data.data;
+}
 export type AudienceBookingDetail = {
+  recorded_payment?: ReportRecord | null;
+  commission_capped?: boolean;
   booking_id: number;
   booking_code: string;
   booked_at: string | null;
@@ -103,23 +126,23 @@ export async function getAudienceOptions(audience: ReportAudience) {
   return res.data.data;
 }
 
-export async function getAudienceReport(audience: ReportAudience, entityId: number | undefined, startDate: string, endDate: string) {
+export async function getAudienceReport(audience: ReportAudience, entityId: number | undefined, startDate: string, endDate: string, currency = "USD") {
   const res = await api.get<ApiDataResponse<AudienceReportRow[]>>("/reports/audience", {
-    params: { audience, entity_id: entityId, period: "custom", start_date: startDate, end_date: endDate },
+    params: { audience, currency, entity_id: entityId, period: "custom", start_date: startDate, end_date: endDate },
   });
   return res.data.data;
 }
 
-export async function getAudienceReportDetail(audience: ReportAudience, entityId: number, startDate: string, endDate: string) {
+export async function getAudienceReportDetail(audience: ReportAudience, entityId: number, startDate: string, endDate: string, currency = "USD") {
   const res = await api.get<ApiDataResponse<AudienceReportDetail>>("/reports/audience-detail", {
-    params: { audience, entity_id: entityId, period: "custom", start_date: startDate, end_date: endDate },
+    params: { audience, currency, entity_id: entityId, period: "custom", start_date: startDate, end_date: endDate },
   });
   return res.data.data;
 }
 
-export async function exportAudienceReport(audience: ReportAudience, entityId: number | undefined, startDate: string, endDate: string, format: "xlsx" | "pdf" | "csv" = "xlsx") {
+export async function exportAudienceReport(audience: ReportAudience, entityId: number | undefined, startDate: string, endDate: string, format: "xlsx" | "pdf" | "csv" = "xlsx", currency = "USD") {
   const response = await api.get("/reports/audience-export", {
-    params: { audience, entity_id: entityId, period: "custom", start_date: startDate, end_date: endDate, format },
+    params: { audience, currency, entity_id: entityId, period: "custom", start_date: startDate, end_date: endDate, format },
     responseType: "blob",
   });
   const mimeTypeByFormat = {

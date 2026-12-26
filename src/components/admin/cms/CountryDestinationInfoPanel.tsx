@@ -20,6 +20,7 @@ import {
   LuTrash2 as Trash2,
   LuUndo2 as Undo2,
 } from "react-icons/lu";
+import { getApiErrorMessage } from "@/lib/utils/errorHandler";
 import api from "@/lib/api/client";
 import { useToast } from "@/hooks/useToast";
 import AdminAssetUpload from "@/components/operations/AdminAssetUpload";
@@ -164,10 +165,12 @@ export default function CountryDestinationInfoPanel({
     const requestId = ++countryLoadRequestRef.current;
     setLoading(true);
     setInfo(null);
-    const slug = slugifyTourSegment(countryName);
+    contentVersionRef.current = 0;
+    const slug = controlledCountrySlug || slugifyTourSegment(countryName);
 
     try {
       const res = await api.get(`/cms/content-blocks/country_info_${slug}`);
+      if (requestId !== countryLoadRequestRef.current) return;
       const blockData = res.data?.data?.data as Partial<CountryDestinationInfo> | undefined;
       contentVersionRef.current = Number(res.data?.data?.version ?? 0);
 
@@ -195,7 +198,7 @@ export default function CountryDestinationInfoPanel({
     } finally {
       if (requestId === countryLoadRequestRef.current) setLoading(false);
     }
-  }, [buildCountryTemplate]);
+  }, [buildCountryTemplate, controlledCountrySlug]);
 
   useEffect(() => {
     if (selectedCountryName) {
@@ -209,6 +212,7 @@ export default function CountryDestinationInfoPanel({
   // Save handler
   const handleSave = async () => {
     if (!info) return;
+    const requestId = countryLoadRequestRef.current;
     setSaving(true);
     const slug = info.country_slug || slugifyTourSegment(info.country_name);
 
@@ -221,12 +225,13 @@ export default function CountryDestinationInfoPanel({
         data: payload,
         expected_version: contentVersionRef.current,
       });
+      if (requestId !== countryLoadRequestRef.current) return;
       contentVersionRef.current = Number(res.data?.data?.version ?? contentVersionRef.current + 1);
       toast.success(`Destination Guide for ${info.country_name} published successfully!`);
       onSaved?.();
     } catch (err) {
       console.error("Save error:", err);
-      toast.error(`Failed to publish destination guide for ${info.country_name}.`);
+      toast.error(getApiErrorMessage(err) || "Could not save the destination guide. Refresh and try again.");
     } finally {
       setSaving(false);
     }

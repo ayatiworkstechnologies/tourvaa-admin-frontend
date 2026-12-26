@@ -37,7 +37,7 @@ function dateText(value?: string | null) {
 
 export default function AdminAffiliatePayoutsPage() {
   const toast = useToast();
-  const { formatExact: money } = useCurrency();
+  const { formatRecord: money } = useCurrency();
   const [payouts, setPayouts] = useState<AffiliatePayout[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("all");
