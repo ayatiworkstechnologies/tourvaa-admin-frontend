@@ -35,7 +35,7 @@ export default function LanguageCurrencySelector({ inverse = false, showCountry 
     let active = true;
     fetchPublicCountries(false, true).then((items) => active && setCountries(items)).catch(() => {});
     return () => { active = false; };
-  }, []);
+  }, [open]);
 
   useEffect(() => {
     const close = (event: MouseEvent) => { if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false); };

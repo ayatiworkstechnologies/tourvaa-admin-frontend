@@ -89,7 +89,12 @@ export default function CountryDestinationInfoPanel({
   const [localCountriesError, setLocalCountriesError] = useState("");
   const [activeSubTab, setActiveSubTab] = useState<SubTabKey>("hero");
   const [loading, setLoading] = useState<boolean>(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState<boolean>(false);
+  const [uploads, setUploads] = useState(0);
+  function trackUpload(busy: boolean) {
+    setUploads((count) => Math.max(0, count + (busy ? 1 : -1)));
+  }
   const [info, setInfo] = useState<CountryDestinationInfo | null>(null);
   const chapterNavRef = useRef<HTMLDivElement>(null);
   const countryLoadRequestRef = useRef(0);
@@ -163,6 +168,7 @@ export default function CountryDestinationInfoPanel({
   const loadCountryData = useCallback(async (countryName: string) => {
     if (!countryName) return;
     const requestId = ++countryLoadRequestRef.current;
+    setLoadFailed(false);
     setLoading(true);
     setInfo(null);
     contentVersionRef.current = 0;
@@ -174,7 +180,7 @@ export default function CountryDestinationInfoPanel({
       const blockData = res.data?.data?.data as Partial<CountryDestinationInfo> | undefined;
       contentVersionRef.current = Number(res.data?.data?.version ?? 0);
 
-      if (blockData && blockData.country_name) {
+      if (blockData) {
         // Merge with defaults to ensure all fields exist
         const base = buildCountryTemplate(countryName);
         if (requestId !== countryLoadRequestRef.current) return;
@@ -191,10 +197,13 @@ export default function CountryDestinationInfoPanel({
         if (requestId !== countryLoadRequestRef.current) return;
         setInfo(buildCountryTemplate(countryName));
       }
-    } catch {
-      // 404 block doesn't exist yet, use default
+    } catch (err) {
       if (requestId !== countryLoadRequestRef.current) return;
-      setInfo(buildCountryTemplate(countryName));
+      if ((err as { response?: { status?: number } })?.response?.status === 404) {
+        setInfo(buildCountryTemplate(countryName));
+      } else {
+        setLoadFailed(true);
+      }
     } finally {
       if (requestId === countryLoadRequestRef.current) setLoading(false);
     }
@@ -211,7 +220,7 @@ export default function CountryDestinationInfoPanel({
 
   // Save handler
   const handleSave = async () => {
-    if (!info) return;
+    if (!info || saving || uploads > 0) return;
     const requestId = countryLoadRequestRef.current;
     setSaving(true);
     const slug = info.country_slug || slugifyTourSegment(info.country_name);
@@ -278,6 +287,13 @@ export default function CountryDestinationInfoPanel({
     );
   }
 
+  if (loadFailed && selectedCountryName) return (
+    <div role="alert" className="rounded-xl border border-dash-border bg-white p-6">
+      Could not load the saved guide for {selectedCountryName}.
+      <button type="button" className="ml-3 font-semibold text-dash-brand underline"
+        onClick={() => void loadCountryData(selectedCountryName)}>Retry loading guide</button>
+    </div>
+  );
   if (!info) return null;
 
   const currentSlug = info.country_slug || slugifyTourSegment(info.country_name);
@@ -325,11 +341,11 @@ export default function CountryDestinationInfoPanel({
             <button
               type="button"
               onClick={handleSave}
-              disabled={saving}
+              disabled={saving || uploads > 0}
               aria-label="Save country guide changes"
               className="inline-flex w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {saving ? (
+              {uploads > 0 ? "Uploading images..." : saving ? (
                 <>
                   <RefreshCw size={13} className="animate-spin" />
                   <span>Saving...</span>
@@ -578,8 +594,11 @@ export default function CountryDestinationInfoPanel({
             <div className="sm:col-span-2">
               <AdminAssetUpload
                 label="Panoramic Hero Banner Image"
+                kind="image"
+                onUploadingChange={trackUpload}
                 value={info.hero_image}
-                onChange={(val) => setInfo({ ...info, hero_image: val })}
+                onChange={(val) => setInfo((current) => current && current.country_slug === info.country_slug
+                  ? { ...current, hero_image: val } : current)}
               />
             </div>
           </div>
@@ -1570,16 +1589,21 @@ export default function CountryDestinationInfoPanel({
                   <div className="sm:col-span-2">
                     <AdminAssetUpload
                       label={`Photo of ${place.name}`}
+                      kind="image"
+                      onUploadingChange={trackUpload}
                       value={place.image}
                       onChange={(val) => {
-                        const updated = [...info.best_places_to_visit.places];
-                        updated[idx].image = val;
-                        setInfo({
-                          ...info,
-                          best_places_to_visit: {
-                            ...info.best_places_to_visit,
-                            places: updated,
-                          },
+                        setInfo((current) => {
+                          if (!current || current.country_slug !== info.country_slug) return current;
+                          const section = current.best_places_to_visit;
+                          return {
+                            ...current,
+                            best_places_to_visit: {
+                              ...section,
+                              places: section.places.map((item) => item.id === place.id
+                                ? { ...item, image: val } : item),
+                            },
+                          };
                         });
                       }}
                     />

@@ -5,6 +5,12 @@ import api from "@/lib/api/client";
 import type { RecordedPayments } from "@/lib/api/services/bookingService";
 import { getApiErrorMessage } from "@/lib/utils/errorHandler";
 
+export function supplierPaymentLabel(records?: RecordedPayments, settlement?: string | null) {
+  const actual = (settlement || "pending").replaceAll("_", " ");
+  const recorded = records?.supplier?.status;
+  return recorded ? `Recorded ${recorded} · Settlement ${actual}` : actual;
+}
+
 export function RecordedPaymentStatus({ records }: { records?: RecordedPayments }) {
   if (!records || !Object.keys(records).length) return null;
   return (

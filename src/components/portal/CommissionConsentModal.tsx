@@ -7,6 +7,7 @@ import api from "@/lib/api/client";
 type Props = {
   /** AppSetting key to read the default commission % from (GET /settings/public). */
   settingsKey: string;
+  consentRate?: string;
   /** Endpoint to POST when the user clicks "Yes" (e.g. "/suppliers/me/accept-commission"). */
   acceptEndpoint: string;
   /** e.g. "Your Default Commission to Tourvaa" (supplier -- they pay Tourvaa)
@@ -24,13 +25,15 @@ type Props = {
  * document upload / general portal access) until the user accepts the
  * platform's default commission rate. Modeled on the existing
  * "approvalNotice" dialog pattern in supplier/layout.tsx. */
-export default function CommissionConsentModal({ settingsKey, acceptEndpoint, title, description, onAccepted }: Props) {
-  const [percentage, setPercentage] = useState<string | null>(null);
+export default function CommissionConsentModal({ settingsKey, consentRate, acceptEndpoint, title, description, onAccepted }: Props) {
+  const [defaultRate, setPercentage] = useState<string | null>(null);
+  const percentage = consentRate ?? defaultRate;
   const [agreed, setAgreed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (consentRate != null) return;
     let cancelled = false;
     api
       .get("/settings/public")
@@ -44,7 +47,7 @@ export default function CommissionConsentModal({ settingsKey, acceptEndpoint, ti
     return () => {
       cancelled = true;
     };
-  }, [settingsKey]);
+  }, [settingsKey, consentRate]);
 
   const submit = async () => {
     if (!agreed) return;

@@ -102,4 +102,5 @@ it("keeps the published-tour fallback before the first CMS save", async () => {
   fetchCountries.mockResolvedValue([{ country_name: "New Zealand" }]);
   render(<ExploreDirectorySection />);
   expect(await screen.findByRole("link", { name: "New Zealand" })).toHaveAttribute("href", "/destinations/new-zealand");
+  expect(fetchCountries).toHaveBeenCalledWith(true);
 });

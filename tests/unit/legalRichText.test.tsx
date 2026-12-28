@@ -67,6 +67,34 @@ describe("Legal rich text", () => {
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
+  it("inserts and edits a policy table and preserves its headers when saved", async () => {
+    const onChange = vi.fn();
+    const { rerender } = render(<LegalRichTextEditor value="" onChange={onChange} />);
+    const box = await screen.findByRole("textbox", { name: "Body" });
+    fireEvent.click(screen.getByRole("button", { name: "Insert table" }));
+    expect(within(box).getAllByRole("columnheader")).toHaveLength(2);
+    fireEvent.click(await screen.findByRole("button", { name: "Add row" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add column" }));
+    const saved = onChange.mock.lastCall?.[0];
+    rerender(<LegalBody value={saved} />);
+    expect(screen.getAllByRole("row")).toHaveLength(4);
+    expect(screen.getAllByRole("columnheader")).toHaveLength(3);
+    rerender(<LegalRichTextEditor value={saved} onChange={onChange} />);
+    expect(within(await screen.findByRole("textbox", { name: "Body" })).getAllByRole("row")).toHaveLength(4);
+  });
+
+  it("uppercases the selection and keeps its links and bold formatting", async () => {
+    const onChange = vi.fn();
+    const { rerender } = render(<LegalRichTextEditor value="" onChange={onChange} />);
+    const box = await screen.findByRole("textbox", { name: "Body" }) as HTMLElement & { editor: Editor };
+    insertBody(box, "<p><b>see</b> <a href='/terms'>terms</a></p>");
+    act(() => { box.editor.commands.selectAll(); });
+    fireEvent.click(screen.getByRole("button", { name: "Uppercase selected text" }));
+    rerender(<LegalBody value={onChange.mock.lastCall?.[0]} />);
+    expect(screen.getByText("SEE").tagName).toBe("STRONG");
+    expect(screen.getByRole("link", { name: "TERMS" })).toHaveAttribute("href", "/terms");
+  });
+
   it("limits rendered tags and attributes and drops unsupported URLs", () => {
     const body = 'tourvaa-rich-text-v1:[{"tag":"script","children":["ignored"]},{"tag":"p","onclick":"ignored","children":[{"tag":"a","href":"data:text/plain,example","children":["Link text"]}]}]';
     const { container } = render(<LegalBody value={body} />);

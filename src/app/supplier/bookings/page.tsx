@@ -24,6 +24,7 @@ type Booking = {
   booking_status: string;
   payment_status?: string;
   supplier_payment_summary?: { payment_status?: string } | null;
+  report_records?: import("@/lib/api/services/bookingService").RecordedPayments;
   supplier_acceptance_status?: string;
   cancellation_source?: string | null;
   amount_pending?: string | number;
@@ -193,7 +194,12 @@ export default function SupplierBookingsPage() {
     { key: "status", header: "Booking Status", className: "min-w-[10.5rem] whitespace-nowrap", render: (b) => <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold capitalize ${statusColors(b.booking_status)}`}>{supplierBookingStatus(b)}</span> },
     { key: "payment", header: "Supplier Payment Status", render: (b) => {
       const status = b.supplier_payment_summary?.payment_status;
-      return status ? <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${paymentColors(status)}`}>{status.replaceAll("_", " ")}</span> : <span className="text-xs text-dash-subtle">-</span>;
+      const recorded = b.report_records?.supplier?.status;
+      return <div className="space-y-1">
+        {recorded && <p className="text-xs font-bold capitalize">Recorded {recorded}</p>}
+        {recorded && <span className="text-xs text-dash-muted">Settlement </span>}
+        {status ? <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${paymentColors(status)}`}>{status.replaceAll("_", " ")}</span> : <span className="text-xs text-dash-subtle">-</span>}
+      </div>;
     } },
     {
       key: "due_date",

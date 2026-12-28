@@ -32,6 +32,7 @@ type Booking = {
   amount_pending?: string | number;
   authorized_amount?: string | number;
   payment_status?: string;
+  report_records?: import("@/lib/api/services/bookingService").RecordedPayments;
   currency?: string;
   rawDate?: string;
 };
@@ -56,6 +57,7 @@ type ApiBooking = {
   amount_pending?: string | number;
   authorized_amount?: string | number;
   payment_status?: string;
+  report_records?: import("@/lib/api/services/bookingService").RecordedPayments;
 };
 
 function statusBadge(status: string) {
@@ -178,6 +180,7 @@ export default function CustomerBookingsPage() {
               amount_pending: b.amount_pending,
               authorized_amount: b.authorized_amount,
               payment_status: b.payment_status,
+              report_records: b.report_records,
               currency: b.currency || "USD",
               rawDate: b.tour_date || b.created_at || "",
             };
@@ -316,6 +319,11 @@ export default function CustomerBookingsPage() {
                     <span className="mx-1.5 text-slate-300">•</span>
                     Booked on {b.booking_date}
                   </p>
+                  {b.report_records?.customer && (
+                    <p className="mt-1 text-xs text-slate-600">
+                      Recorded payment <strong className="capitalize">{b.report_records.customer.status}</strong>
+                    </p>
+                  )}
                   <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
                     <Calendar size={13} className="text-slate-400" />
                     {b.travel_dates}

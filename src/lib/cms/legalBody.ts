@@ -1,5 +1,6 @@
 const PREFIX = "tourvaa-rich-text-v1:";
-const TAGS = ["p", "h2", "h3", "ul", "ol", "li", "br", "strong", "em", "u", "a"] as const;
+const TAGS = ["p", "h2", "h3", "ul", "ol", "li", "br", "strong", "em", "u", "a",
+  "table", "thead", "tbody", "tr", "td", "th"] as const;
 type Tag = typeof TAGS[number];
 export type LegalNode = string | { tag: Tag; children: LegalNode[]; href?: string };
 export type LegalClause = { title?: string; body?: string };
@@ -84,4 +85,4 @@ export function createLegalEditorContent(nodes: LegalNode[]): DocumentFragment {
   return fragment;
 }
 
-export const LEGAL_BODY_STYLES = "min-w-0 break-words space-y-3 [&_h2]:text-xl [&_h2]:font-bold [&_h3]:text-lg [&_h3]:font-semibold [&_ul]:list-disc [&_ol]:list-decimal [&_ul]:ps-6 [&_ol]:ps-6 [&_a]:text-sky-700 [&_a]:underline";
+export const LEGAL_BODY_STYLES = "min-w-0 break-words space-y-3 [&_h2]:text-xl [&_h2]:font-bold [&_h3]:text-lg [&_h3]:font-semibold [&_ul]:list-disc [&_ol]:list-decimal [&_ul]:ps-6 [&_ol]:ps-6 [&_a]:text-sky-700 [&_a]:underline [&_table]:w-full [&_table]:table-fixed [&_table]:border-collapse [&_th]:bg-slate-100 [&_th]:text-left [&_th]:border [&_td]:border [&_th]:border-slate-200 [&_td]:border-slate-200 [&_td]:p-2 [&_th]:p-2 [&_td]:align-top [&_td]:wrap-anywhere [&_th]:wrap-anywhere";

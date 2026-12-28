@@ -1,7 +1,9 @@
 "use client";
 
-import { bookingCurrencyFormatter, reversedCommissionQuote } from "@/lib/utils/bookingCurrency";
-import { RecordedPaymentStatus, AgentConfirmationDownload } from "@/components/bookings/RecordedPaymentStatus";
+import { agentPaymentDueDate } from "@/lib/utils/date";
+
+import { bookingCurrencyFormatter, reversedCommissionQuote, supplierPayableDisplay } from "@/lib/utils/bookingCurrency";
+import { RecordedPaymentStatus, AgentConfirmationDownload, supplierPaymentLabel } from "@/components/bookings/RecordedPaymentStatus";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
@@ -285,6 +287,7 @@ export default function BookingDetailPage() {
   // original commission and revenue snapshot.
   const financialCurrency = booking?.pricing_snapshot?.supplier_currency || booking?.supplier_breakdown?.currency || booking?.currency;
   const formatDisplayCurrency = bookingCurrencyFormatter(booking?.pricing_snapshot, currencyDisplay);
+  const supplierPayable = supplierPayableDisplay(booking, currencyDisplay);
   const reversedQuote = reversedCommissionQuote(booking?.agent_payment_summary, booking?.pricing_snapshot, currencyDisplay);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
@@ -585,6 +588,7 @@ export default function BookingDetailPage() {
     ? latestPayment.gateway || latestPayment.payment_method
     : booking?.agent_payment_method;
   const nextPaymentDate = booking?.balance_due_date || booking?.payment_due_date;
+  const agentDueDate = booking?.agent_payment_summary ? agentPaymentDueDate(booking) : null;
 
   const totalAmountNum = Number(booking?.final_amount ?? 0);
   const paidAmountNum = Number(booking?.amount_paid ?? 0);
@@ -1274,7 +1278,7 @@ export default function BookingDetailPage() {
                     />
                     <DetailField
                       label="Next Payment Date"
-                      value={nextPaymentDate ? new Date(nextPaymentDate).toLocaleDateString() : null}
+                      value={agentDueDate ?? (nextPaymentDate ? new Date(nextPaymentDate).toLocaleDateString() : null)}
                     />
                   </div>
                 </DetailPanel>
@@ -1293,7 +1297,7 @@ export default function BookingDetailPage() {
                       />
                       <DetailField
                         label="Supplier Net Payable"
-                        value={formatDisplayCurrency(booking.supplier_net_payable, booking.supplier_breakdown?.currency || financialCurrency)}
+                        value={supplierPayable.formatted}
                       />
                       {booking.booking_source === "agent" && (
                         <DetailField
@@ -1335,12 +1339,12 @@ export default function BookingDetailPage() {
                       />
                       <DetailField
                         label="Supplier Net Payable"
-                        value={formatDisplayCurrency(booking.supplier_breakdown.net_payable, booking.supplier_breakdown.currency)}
+                        value={supplierPayable.formatted}
                         highlight
                       />
                       <DetailField
                         label="Supplier Payment Status"
-                        value={booking.supplier_breakdown.payment_status?.replaceAll("_", " ")}
+                        value={supplierPaymentLabel(booking.report_records, booking.supplier_breakdown.payment_status)}
                       />
                       <DetailField
                         label="Supplier Payment Date"
@@ -1403,11 +1407,7 @@ export default function BookingDetailPage() {
                           />
                           <DetailField
                             label="Payment Due Date"
-                            value={
-                              booking.agent_payment_summary.payment_due_date
-                                ? new Date(booking.agent_payment_summary.payment_due_date).toLocaleDateString()
-                                : null
-                            }
+                            value={agentDueDate}
                           />
                           <DetailField
                             label="Amount Paid by Agent"

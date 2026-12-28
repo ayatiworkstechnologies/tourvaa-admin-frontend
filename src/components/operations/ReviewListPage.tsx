@@ -46,12 +46,11 @@ function agentProgress(row: ReviewRecord) {
 }
 
 function affiliateProgress(row: ReviewRecord) {
-  const docs = row.documents?.length ?? 0;
   const hasMarketing = Boolean(row.marketing_info && Object.values(row.marketing_info).some(Boolean));
   const hasInvoicing = Boolean(row.invoicing && Object.values(row.invoicing).some(Boolean));
   const hasLocation = Boolean(row.country_name);
 
-  return { docs, hasMarketing, hasInvoicing, hasLocation };
+  return { hasMarketing, hasInvoicing, hasLocation };
 }
 
 function MiniCheck({ ok, label }: { ok: boolean; label: string }) {
@@ -415,7 +414,6 @@ export default function ReviewListPage({ module, title, requiredPermission }: Pr
             <MiniCheck ok={progress.hasLocation} label="Profile" />
             <MiniCheck ok={progress.hasMarketing} label="Marketing" />
             <MiniCheck ok={progress.hasInvoicing} label="Payouts" />
-            <MiniCheck ok={progress.docs > 0} label={`${progress.docs} docs`} />
           </div>
         );
       },
@@ -440,7 +438,7 @@ export default function ReviewListPage({ module, title, requiredPermission }: Pr
         <section className="flex flex-col gap-4 rounded-xl border border-dash-border bg-white p-6 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h2 className="text-2xl font-bold text-dash-text">{title}</h2>
-            <p className="mt-1 text-sm text-dash-muted">{module === "suppliers" ? "Review supplier registration, business data, documents, vehicles, approval status, and markup setup." : module === "agents" ? "Review agent registration, business data, documents, invoicing, approval status, and discount setup." : "Review affiliate profile readiness, approval status, documents, referral performance, and commission setup."}</p>
+            <p className="mt-1 text-sm text-dash-muted">{module === "suppliers" ? "Review supplier registration, business data, documents, vehicles, approval status, and markup setup." : module === "agents" ? "Review agent registration, business data, documents, invoicing, approval status, and discount setup." : "Review affiliate profile readiness, approval status, referral performance, and commission setup."}</p>
           </div>
           <div className="flex flex-wrap gap-2">
             {module !== "affiliates" && (

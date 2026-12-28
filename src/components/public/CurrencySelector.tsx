@@ -42,9 +42,9 @@ export default function CurrencySelector({
     return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, []);
 
-  // Admin's top-bar selector uses the same CMS-controlled public country
-  // set as the storefront header and footer.
+  // Recheck menu settings when opened, including changes from another tab.
   useEffect(() => {
+    if (!open) return;
     let active = true;
     fetchPublicCountries(false, true)
       .then((items) => {
@@ -54,7 +54,7 @@ export default function CurrencySelector({
     return () => {
       active = false;
     };
-  }, []);
+  }, [open]);
 
   const filteredCurrencies = useMemo(() => {
     const list = currencies.length

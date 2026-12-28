@@ -19,6 +19,7 @@ type Booking = {
   booking_status: string;
   cancellation_source?: string | null;
   payment_status: string;
+  report_records?: import("@/lib/api/services/bookingService").RecordedPayments;
   payment_due_date?: string | null;
   payment_type?: string;
   agent_payment_method?: string | null;
@@ -216,7 +217,14 @@ export default function AgentBookingsPage() {
     { key: "tour", header: "Tour", render: (b) => b.tour_name ?? "-", className: "hidden max-w-[180px] truncate text-dash-muted md:table-cell" },
     { key: "date", header: "Date", render: (b) => dateText(b.tour_date), className: "hidden text-dash-muted lg:table-cell" },
     { key: "status", header: "Booking Status", render: (b) => <Pill status={b.booking_status}>{agentBookingStatusLabel(b.booking_status, b.cancellation_source)}</Pill>, className: "min-w-[8.75rem] whitespace-normal" },
-    { key: "payment", header: "Payment Status", render: (b) => <Pill status={b.payment_status}>{agentPaymentStatusLabel(b.payment_status)}</Pill>, className: "hidden xl:table-cell" },
+    { key: "payment", header: "Payment Status", render: (b) => (
+      <div className="space-y-1">
+        <Pill status={b.payment_status}>{agentPaymentStatusLabel(b.payment_status)}</Pill>
+        {b.report_records?.agent && <p className="text-xs font-semibold text-dash-muted">
+          Recorded agent payout <span className="capitalize">{b.report_records.agent.status}</span>
+        </p>}
+      </div>
+    ) },
     { key: "payment_method", header: "Payment Plan", render: (b) => agentBookingMethodLabel(b), className: "hidden whitespace-nowrap text-dash-muted xl:table-cell" },
     { key: "paid", header: "Paid", render: (b) => money(b.amount_paid, b.currency), className: "hidden text-right text-dash-muted xl:table-cell" },
     {

@@ -31,6 +31,28 @@ export function bookingCurrencyFormatter(
   };
 }
 
+type SupplierSettlement = { currency: string; net_payable: string };
+
+// Keep the ledger value paired with its own currency. A legacy top-level
+// snapshot may differ from the settlement and is in supplier units.
+export function supplierPayableDisplay(booking: {
+  pricing_snapshot?: BookingCurrencySnapshot;
+  supplier_breakdown?: SupplierSettlement | null;
+  supplier_payment_summary?: SupplierSettlement | null;
+  supplier_net_payable?: string | null;
+} | null | undefined, display: Parameters<typeof bookingCurrencyFormatter>[1]) {
+  const settlement = booking?.supplier_breakdown ?? booking?.supplier_payment_summary;
+  const amount = settlement ? settlement.net_payable : booking?.supplier_net_payable;
+  const currency = settlement?.currency || booking?.pricing_snapshot?.supplier_currency;
+  if (!currency?.trim() || amount == null || !String(amount).trim() || !Number.isFinite(Number(amount))) {
+    return { formatted: "-", recorded: "-" };
+  }
+  return {
+    formatted: bookingCurrencyFormatter(booking?.pricing_snapshot, display)(amount, currency),
+    recorded: display.formatExact(amount, currency),
+  };
+}
+
 // A reversal zeroes earnings. Reconstruct only the original percentage quote
 // in the displayed currency, so the two rows add up to the visible total.
 export function reversedCommissionQuote(

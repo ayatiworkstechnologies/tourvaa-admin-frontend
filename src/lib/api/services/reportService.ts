@@ -87,6 +87,9 @@ export async function saveReportStatus(bookingId: number, audience: ReportAudien
   return response.data.data;
 }
 export type AudienceBookingDetail = {
+  overdue?: string;
+  commission_overdue?: string;
+  supplier_payable?: string;
   recorded_payment?: ReportRecord | null;
   commission_capped?: boolean;
   booking_id: number;
@@ -340,6 +343,7 @@ export type ReportType =
   | "cancellations"
   | "suppliers"
   | "agents"
+  | "affiliates"
   | "customers"
   | "booking-report"
   | "sales-revenue-report"
@@ -362,6 +366,7 @@ export const REPORT_TYPES: { value: ReportType; label: string; periodAware: bool
   { value: "cancellations", label: "Cancellations", periodAware: true },
   { value: "suppliers", label: "Suppliers", periodAware: true },
   { value: "agents", label: "Agents", periodAware: true },
+  { value: "affiliates", label: "Affiliates", periodAware: true },
   { value: "customers", label: "Customers", periodAware: true },
   { value: "booking-report", label: "Booking Report", periodAware: true },
   { value: "sales-revenue-report", label: "Sales and Revenue Report", periodAware: true },
@@ -419,6 +424,11 @@ export async function getCancellationsReport(params: PeriodParams) {
 
 export async function getSupplierReport(params: PeriodParams) {
   const res = await api.get<ApiDataResponse<SupplierReportRow[]>>("/reports/suppliers", { params: periodQuery(params) });
+  return res.data.data;
+}
+
+export async function getAffiliateReport(params: PeriodParams) {
+  const res = await api.get<ApiDataResponse<AudienceReportRow[]>>("/reports/affiliates", { params: periodQuery(params) });
   return res.data.data;
 }
 

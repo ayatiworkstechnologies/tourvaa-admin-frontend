@@ -17,6 +17,7 @@ type Props = {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  onUploadingChange?: (busy: boolean) => void;
   /** "image" restricts the picker to images; "video" accepts MP4/WEBM (up to 50MB). */
   kind?: "asset" | "image" | "video";
   /** Public destination in Cloudinary. Private document endpoints do not use this component. */
@@ -50,7 +51,7 @@ function storedFileName(value: string) {
   }
 }
 
-export default function AdminAssetUpload({ label, value, onChange, kind = "asset", assetScope = "cms", imageVariant = "default" }: Props) {
+export default function AdminAssetUpload({ label, value, onChange, onUploadingChange, kind = "asset", assetScope = "cms", imageVariant = "default" }: Props) {
   const [uploading, setUploading] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState("");
@@ -107,6 +108,7 @@ export default function AdminAssetUpload({ label, value, onChange, kind = "asset
       }
     }
     setUploading(true);
+    onUploadingChange?.(true);
     setError("");
     try {
       const form = new FormData();
@@ -116,7 +118,9 @@ export default function AdminAssetUpload({ label, value, onChange, kind = "asset
         headers: { "Content-Type": "multipart/form-data" },
         timeout: ASSET_UPLOAD_TIMEOUT_MS,
       });
-      onChange(response.data.data.url);
+      const url = response.data?.data?.url;
+      if (typeof url !== "string" || !url.trim()) throw new Error("Missing upload URL");
+      onChange(url);
     } catch (uploadError: unknown) {
       const detail = (uploadError as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
       const status = (uploadError as { response?: { status?: number }; code?: string })?.response?.status;
@@ -127,6 +131,7 @@ export default function AdminAssetUpload({ label, value, onChange, kind = "asset
         : `Upload failed. Try ${formatLabel} under ${maxSizeLabel}.`);
     } finally {
       setUploading(false);
+      onUploadingChange?.(false);
     }
   };
 

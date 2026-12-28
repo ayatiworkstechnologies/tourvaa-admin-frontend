@@ -128,6 +128,22 @@ describe("Agent booking details", () => {
     expect(row("Payment Due Date").getByText("2 Mar 2027")).toBeInTheDocument();
   });
 
+  it("shows the TVAA-3 checkout deadline when the summary and booking dates are empty", async () => {
+    await showBooking({ payment_due_date: null, balance_due_date: "2026-12-11", amount_pending: "1259.67",
+      agent_payment_summary: { ...summary, payment_due_date: "" } });
+    expect(row("Payment Due Date").getByText("11 Dec 2026")).toBeInTheDocument();
+  });
+
+  it("uses the saved booking deadline before the calculated schedule without shifting the day", async () => {
+    await showBooking({ payment_due_date: "2026-12-11T00:00:00+13:00" });
+    expect(row("Payment Due Date").getByText("11 Dec 2026")).toBeInTheDocument();
+  });
+
+  it("does not show a stale deadline after the balance is settled", async () => {
+    await showBooking({ amount_pending: "0.00" });
+    expect(row("Payment Due Date").getByText("-")).toBeInTheDocument();
+  });
+
   it("leaves the due date blank when the backend has no saved date or schedule", async () => {
     await showBooking({ balance_due_date: null });
     expect(row("Payment Due Date").getByText("-")).toBeInTheDocument();

@@ -19,11 +19,17 @@ vi.mock("@/hooks/useCurrency", () => ({
 it.each([CurrencySelector, LanguageCurrencySelector])("uses only explicitly enabled menu currencies", async (Selector) => {
   fetchPublicCountries.mockResolvedValue([{ country_code: "NZ", currency_code: "NZD", country_name: "New Zealand" }]);
   render(<Selector />);
-  fireEvent.click(screen.getByRole("button"));
+  const toggle = screen.getByRole("button");
+  fireEvent.click(toggle);
   await screen.findByText("NZD");
   expect(fetchPublicCountries).toHaveBeenCalledWith(false, true);
   expect(screen.queryByText(/SGD/)).toBeNull();
   expect(screen.queryByText(/USD/)).toBeNull();
+  fireEvent.click(toggle);
+  fetchPublicCountries.mockResolvedValue([{ country_code: "SG", currency_code: "SGD", country_name: "Singapore" }]);
+  fireEvent.click(toggle);
+  await screen.findByText("SGD");
+  expect(screen.queryByText("NZD")).toBeNull();
 });
 
 it("prefers the saved exchange rate in either direction and falls back for third currencies", () => {

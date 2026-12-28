@@ -25,9 +25,10 @@ describe("Customer booking data", () => {
     expect(screen.queryByText(/TRV-2847/)).not.toBeInTheDocument();
   });
   it("preserves a zero amount and the booking currency", async () => {
-    get.mockResolvedValue({ data: { items: [{ id: 42, tour_name: "Actual tour", final_amount: "0", currency: "NZD", no_of_adults: 1 }] } });
+    get.mockResolvedValue({ data: { items: [{ id: 42, report_records: { customer: { status: "paid" } }, tour_name: "Actual tour", final_amount: "0", currency: "NZD", no_of_adults: 1 }] } });
     render(<CustomerBookings />);
     expect(await screen.findByText("Actual tour")).toBeInTheDocument();
+    expect(screen.getByText(/Recorded payment/)).toHaveTextContent("paid");
     expect(screen.getByText("NZD 0")).toBeInTheDocument();
   });
 });

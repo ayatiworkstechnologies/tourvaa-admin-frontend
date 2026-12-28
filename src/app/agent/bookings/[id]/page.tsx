@@ -1,5 +1,7 @@
 "use client";
 
+import { agentPaymentDueDate } from "@/lib/utils/date";
+
 import { bookingCurrencyFormatter, reversedCommissionQuote } from "@/lib/utils/bookingCurrency";
 import { RecordedPaymentStatus, AgentConfirmationDownload } from "@/components/bookings/RecordedPaymentStatus";
 import { useEffect, useRef, useState } from "react";
@@ -67,6 +69,7 @@ type Booking = {
   payment_type?: "partial" | "full";
   agent_payment_method?: string | null;
   balance_due_date?: string | null;
+  payment_due_date?: string | null;
   agent_payment_summary?: import("@/lib/api/services/bookingService").AgentPaymentSummary | null;
   agent_reference?: string | null;
   agent_net_price?: string | number;
@@ -499,7 +502,7 @@ export default function AgentBookingDetailPage({ params }: { params: Promise<{ i
                   <InfoRow label="Commission Payable to Agent" value={money(booking.agent_payment_summary.commission_payable, booking.agent_payment_summary.commission_currency)} />
                 )}
                 <InfoRow label="Invoice Status" value={<Pill status={booking.agent_payment_summary.invoice_status}>{booking.agent_payment_summary.invoice_status.replaceAll("_", " ")}</Pill>} />
-                <InfoRow label="Payment Due Date" value={bookingDetailDate(booking.agent_payment_summary.payment_due_date ?? booking.balance_due_date)} />
+                <InfoRow label="Payment Due Date" value={agentPaymentDueDate(booking)} />
               </> : <>
                 <InfoRow label="Commission Payable to Agent" value={money(booking.agent_payment_summary.commission_payable, booking.agent_payment_summary.commission_currency)} />
                 <InfoRow label="Commission Status" value={<Pill status={booking.agent_payment_summary.commission_status}>{booking.agent_payment_summary.commission_status.replaceAll("_", " ")}</Pill>} />

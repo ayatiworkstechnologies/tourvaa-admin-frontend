@@ -44,11 +44,11 @@ async function openReport(admin: boolean) {
 
 it("requires a reference and submits only the selected report record", async () => {
   await openReport(true);
-  fireEvent.click(screen.getByText("Record payout"));
+  expect(screen.getByLabelText("Payment status for TV-23")).toBeVisible();
   const save = screen.getByRole("button", { name: "Save record" });
-  fireEvent.change(screen.getByLabelText("Payout status"), { target: { value: "paid" } });
+  fireEvent.change(screen.getByLabelText("Payment status for TV-23"), { target: { value: "paid" } });
   expect(save).toBeDisabled();
-  fireEvent.change(screen.getByLabelText("Reference"), { target: { value: " REF-1 " } });
+  fireEvent.change(screen.getByLabelText("Reference for TV-23"), { target: { value: " REF-1 " } });
   patch.mockResolvedValue({ data: { data: { status: "paid", reference: "REF-1" } } });
   fireEvent.click(save);
   await screen.findByText("REF-1");
@@ -61,5 +61,6 @@ it("requires a reference and submits only the selected report record", async () 
 
 it("keeps the status read-only for staff without report administration", async () => {
   await openReport(false);
-  expect(screen.queryByText("Record payout")).toBeNull();
+  expect(screen.queryByLabelText("Payment status for TV-23")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Save record" })).toBeNull();
 });

@@ -14,6 +14,7 @@ import {
   exportReportCsv,
   exportAllReportsWorkbook,
   getAgentReport,
+  getAffiliateReport,
   getBookingDetailReport,
   getBookingReport,
   getCancellationRefundReport,
@@ -170,8 +171,9 @@ function buildColumns(reportType: ReportType, money: FormatMoney): DataTableColu
         { key: "amount", header: "Revenue", render: (r) => money(r.amount) },
       ];
     case "agents":
+    case "affiliates":
       return [
-        { key: "agent_name", header: "Agent", className: "font-semibold text-dash-text" },
+        { key: reportType === "agents" ? "agent_name" : "affiliate_name", header: reportType === "agents" ? "Agent" : "Affiliate", className: "font-semibold text-dash-text" },
         { key: "bookings", header: "Bookings" },
         { key: "amount", header: "Booking Value", render: (r) => money(r.amount) },
         { key: "commission_earned", header: "Commission Earned", className: "font-semibold text-dash-text", render: (r) => money(r.commission_earned) },
@@ -182,8 +184,10 @@ function buildColumns(reportType: ReportType, money: FormatMoney): DataTableColu
       return [
         { key: "customer_name", header: "Customer", className: "font-semibold text-dash-text" },
         { key: "bookings", header: "Bookings" },
-        { key: "amount", header: "Spent", render: (r) => money(r.amount) },
+        { key: "amount", header: "Booking Value", render: (r) => money(r.amount) },
+        { key: "paid", header: "Paid", render: (r) => money(r.paid) },
         { key: "pending", header: "Pending", className: "text-amber-700", render: (r) => money(r.pending) },
+        { key: "overdue", header: "Overdue", className: "text-red-700", render: (r) => money(r.overdue) },
       ];
     case "booking-report":
       return [
@@ -305,6 +309,7 @@ async function fetchReportRows(reportType: ReportType, periodParams: { period: R
     case "country-wise": return (await getCountryWiseReport(periodParams)) as unknown as ReportRow[];
     case "cancellations": return (await getCancellationsReport(periodParams)) as unknown as ReportRow[];
     case "suppliers": return (await getSupplierReport(periodParams)) as unknown as ReportRow[];
+    case "affiliates": return (await getAffiliateReport(periodParams)) as unknown as ReportRow[];
     case "agents": return (await getAgentReport(periodParams)) as unknown as ReportRow[];
     case "customers": return (await getCustomerReport(periodParams)) as unknown as ReportRow[];
     case "booking-report": return (await getBookingDetailReport(periodParams, filters)) as unknown as ReportRow[];
@@ -468,7 +473,7 @@ export default function ReportsPage() {
       <div className="admin-report-print-root space-y-6">
         <div className="print:hidden">
           <h1 className="text-[28px] font-black tracking-tight text-dash-text">Reports</h1>
-          <p className="mt-1 text-sm font-medium text-dash-muted">Live analytics across bookings, revenue, suppliers and agents.</p>
+          <p className="mt-1 text-sm font-medium text-dash-muted">Live analytics across bookings, revenue, suppliers, agents and affiliates.</p>
         </div>
 
         {loading && <Loader label="Loading reports..." />}
@@ -783,18 +788,18 @@ export default function ReportsPage() {
             </div>
           )}
 
-          {reportType === "agents" && !rowsLoading && (
+          {(reportType === "agents" || reportType === "affiliates") && !rowsLoading && (
             <div className="mb-5 rounded-xl border border-dash-border bg-dash-bg p-4 print:border-none print:p-0">
               <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-black text-dash-text">Agent booking & commission summary</h3>
+                  <h3 className="text-sm font-black text-dash-text">{reportType === "agents" ? "Agent" : "Affiliate"} booking & commission summary</h3>
                   <p className="mt-0.5 text-xs text-dash-muted">Booking and commission amounts are converted to USD for a consistent cross-currency report.</p>
                 </div>
-                <span className="text-xs font-semibold text-dash-muted">{rows.length} agents</span>
+                <span className="text-xs font-semibold text-dash-muted">{rows.length} {reportType}</span>
               </div>
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 {[
-                  { label: "Agent bookings", value: rows.reduce((total, row) => total + Number(row.bookings || 0), 0).toLocaleString("en-US") },
+                  { label: reportType === "agents" ? "Agent bookings" : "Affiliate bookings", value: rows.reduce((total, row) => total + Number(row.bookings || 0), 0).toLocaleString("en-US") },
                   { label: "Booking value", value: money(rows.reduce((total, row) => total + Number(row.amount || 0), 0)) },
                   { label: "Commission paid", value: money(rows.reduce((total, row) => total + Number(row.commission_paid || 0), 0)) },
                   { label: "Commission outstanding", value: money(rows.reduce((total, row) => total + Number(row.commission_outstanding || 0), 0)) },

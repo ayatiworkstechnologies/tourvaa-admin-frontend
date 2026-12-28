@@ -81,7 +81,7 @@ export default function PayoutMethodsPage() {
       <div className="mb-6 flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-black text-dash-text">Payout Methods</h1>
-          <p className="mt-1 text-sm text-dash-muted">Add a bank account or PayPal address to receive your commission payouts.</p>
+          <p className="mt-1 text-sm text-dash-muted">Add a bank account to receive your commission payouts.</p>
         </div>
         <button type="button" onClick={() => setShowForm((v) => !v)}
           className="inline-flex items-center gap-2 rounded-xl bg-purple-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-purple-700">

@@ -53,6 +53,7 @@ export default function AffiliateLayout({ children }: { children: React.ReactNod
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [approvalNotice, setApprovalNotice] = useState(false);
+  const [consentRate, setConsentRate] = useState<string>();
   const [commissionAccepted, setCommissionAccepted] = useState<boolean | null>(null);
   // Fail closed: a failed consent check blocks the portal with a retry,
   // it is never treated as acceptance.
@@ -68,7 +69,15 @@ export default function AffiliateLayout({ children }: { children: React.ReactNod
   useEffect(() => {
     if (loading || !isLoggedIn) { setCommissionAccepted(null); setConsentCheckFailed(false); return; }
     api.get("/affiliates/me")
-      .then((res) => setCommissionAccepted(Boolean(res.data?.data?.commission_accepted_at)))
+      .then((res) => {
+        const profile = res.data?.data;
+        if (!profile?.commission_accepted_at && profile?.consent_rate == null) {
+          setConsentCheckFailed(true);
+          return;
+        }
+        setConsentRate(profile.consent_rate);
+        setCommissionAccepted(Boolean(profile.commission_accepted_at));
+      })
       .catch(() => setConsentCheckFailed(true));
   }, [loading, isLoggedIn, consentRetry]);
 
@@ -119,9 +128,10 @@ export default function AffiliateLayout({ children }: { children: React.ReactNod
     return (
       <div className="min-h-screen bg-dash-bg" style={portalThemeStyles.affiliate}>
         <CommissionConsentModal
+          consentRate={consentRate}
           settingsKey="affiliate_default_commission_value"
           acceptEndpoint="/affiliates/me/accept-commission"
-          title="Your Default Commission from Tourvaa"
+          title="Your Commission from Tourvaa"
           description="This is the commission Tourvaa pays you on every referral that converts into a booking. You must agree to this rate before you can continue."
           onAccepted={() => setCommissionAccepted(true)}
         />

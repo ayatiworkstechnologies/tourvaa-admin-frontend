@@ -1,10 +1,11 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import Countries from "@/components/public/home/CountriesWorthExploringSection";
 import Guide from "@/components/admin/cms/CountryDestinationInfoPanel";
 import ContactPage from "@/app/(public)/contact/page";
 import ContactPageEditor from "@/components/admin/cms/ContactPageEditor";
 import Profile from "@/app/affiliate/profile/page";
+import CommissionConsentModal from "@/components/portal/CommissionConsentModal";
 import { RecordedPaymentStatus } from "@/components/bookings/RecordedPaymentStatus";
 
 const { get, post, put, scroll } = vi.hoisted(() => ({
@@ -22,7 +23,14 @@ vi.mock("@/hooks/useToast", () => {
   return { useToast: () => toast };
 });
 vi.mock("@/components/affiliate/profile/CompanyInfoTab", () => ({ default: () => null }));
-vi.mock("@/components/operations/AdminAssetUpload", () => ({ default: () => null }));
+let finishUpload: (url: string) => void;
+vi.mock("@/components/operations/AdminAssetUpload", () => ({
+  default: ({ onChange, onUploadingChange }: { onChange: typeof finishUpload; onUploadingChange: (busy: boolean) => void }) =>
+    <button onClick={() => {
+      onUploadingChange(true);
+      finishUpload = (url) => { onChange(url); onUploadingChange(false); };
+    }}>Start upload</button>,
+}));
 vi.mock("@/components/public/home/useAutoSlide", () => ({ useAutoSlide: () => ({ notifyInteraction: vi.fn() }) }));
 vi.mock("@/components/public/home/smoothScrollTo", () => ({ smoothScrollTo: scroll }));
 vi.mock("@/components/public/home/useSectionCopy", () => ({ useSectionCopy: () => ({}), text: (_: unknown, value: string) => value }));
@@ -55,6 +63,26 @@ it("loads and saves Singapore at the same configured URL and version", async () 
   expect(put).toHaveBeenLastCalledWith(path, expect.objectContaining({ expected_version: 8 }));
 });
 
+it("retries failed guide loads and keeps edits made during an image upload", async () => {
+  get.mockRejectedValueOnce({ response: { status: 503 } }).mockResolvedValueOnce({
+    data: { data: { data: { hero_title: "Saved guide" }, version: 9 } },
+  });
+  render(<Guide selectedCountryName="Singapore" selectedCountrySlug="sg"
+    countryOptions={[{ name: "Singapore", slug: "sg", code: "SG", id: 3 }]} countriesLoading={false} />);
+  const retry = await screen.findByRole("button", { name: "Retry loading guide" });
+  expect(screen.queryByRole("button", { name: "Save country guide changes" })).toBeNull();
+  fireEvent.click(retry);
+  fireEvent.click(await screen.findByText("Start upload"));
+  expect(screen.getByRole("button", { name: "Save country guide changes" })).toBeDisabled();
+  fireEvent.change(screen.getByDisplayValue("Saved guide"), { target: { value: "New title" } });
+  act(() => finishUpload("/storage/new.jpg"));
+  fireEvent.click(screen.getByRole("button", { name: "Save country guide changes" }));
+  expect(put).toHaveBeenLastCalledWith("/cms/content-blocks/country_info_sg", {
+    data: expect.objectContaining({ hero_title: "New title", hero_image: "/storage/new.jpg" }), expected_version: 9,
+  });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Save country guide changes" })).toBeEnabled());
+});
+
 it("shows nine ordered cards and wraps both arrows even without country metadata", async () => {
   const { container } = render(<Countries />);
   await screen.findByRole("link", { name: "Explore Country 9 tours" });
@@ -70,6 +98,14 @@ it("shows nine ordered cards and wraps both arrows even without country metadata
   expect(scroll).toHaveBeenLastCalledWith(rail, 0);
 });
 
+it("shows the affiliate's assigned consent rate without fetching the public default", () => {
+  get.mockClear();
+  render(<CommissionConsentModal consentRate="7.25" settingsKey="affiliate_default_commission_value"
+    acceptEndpoint="/affiliates/me/accept-commission" title="Commission" description="Affiliate rate" onAccepted={vi.fn()} />);
+  expect(screen.getByText("7.25%")).toBeInTheDocument();
+  expect(get).not.toHaveBeenCalled();
+});
+
 it("keeps the rate visible and the verification request pending after reload", async () => {
   const review = { commission_percentage: "7.25", approval_status: "pending", verification_submitted: false };
   get.mockResolvedValue({ data: { data: review } });
@@ -83,6 +119,7 @@ it("keeps the rate visible and the verification request pending after reload", a
   expect(await screen.findByText("Pending Tourvaa Approval")).toBeInTheDocument();
   expect(screen.getByText(/7.25%/)).toBeInTheDocument();
   expect(screen.queryByText("Submit for Verification")).toBeNull();
+  expect(screen.queryByText(/Verification Documents/i)).toBeNull();
 });
 
 it("shows the reconciliation status separately for each party", () => {

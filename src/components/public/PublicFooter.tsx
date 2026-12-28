@@ -132,6 +132,7 @@ export default function PublicFooter({ contentBlockKey }: { contentBlockKey?: st
     useCurrency();
 
   const [countries, setCountries] = useState<PublicCountry[]>([]);
+  const [menuCountries, setMenuCountries] = useState<PublicCountry[]>([]);
   const [currencyOpen, setCurrencyOpen] = useState(false);
   const [countryOpen, setCountryOpen] = useState(false);
   const [footerSections, setFooterSections] = useState<CmsFooterSection[]>(
@@ -159,7 +160,7 @@ export default function PublicFooter({ contentBlockKey }: { contentBlockKey?: st
 
   useEffect(() => {
     let active = true;
-    fetchPublicCountries()
+    fetchPublicCountries(true)
       .then((items) => {
         if (active) setCountries(items);
       })
@@ -253,16 +254,23 @@ export default function PublicFooter({ contentBlockKey }: { contentBlockKey?: st
       { code: "GB", name: "UNITED KINGDOM", currencyCode: "GBP" },
     ];
   }, [countries]);
+  useEffect(() => {
+    if (!currencyOpen) return;
+    let active = true;
+    fetchPublicCountries(false, true)
+      .then(items => { if (active) setMenuCountries(items); })
+      .catch(() => { if (active) setMenuCountries([]); });
+    return () => { active = false; };
+  }, [currencyOpen]);
+
   const footerCurrencies = useMemo(
     () => {
       const activeCurrencyCodes = new Set(
-        countries.map((country) => country.currency_code?.toUpperCase()).filter(Boolean),
+        menuCountries.map((country) => country.currency_code?.toUpperCase()).filter(Boolean),
       );
-      return activeCurrencyCodes.size
-        ? currencies.filter((currency) => activeCurrencyCodes.has(currency.code.toUpperCase()))
-        : currencies;
+      return currencies.filter((currency) => activeCurrencyCodes.has(currency.code.toUpperCase()));
     },
-    [countries, currencies],
+    [menuCountries, currencies],
   );
   const countryName =
     countryOptions.find((item) => item.code === countryCode)?.name ||

@@ -157,6 +157,21 @@ export default function BookingTable({
       render: (booking) => (
         <div>
           <BookingStatusBadge value={booking.payment_status} />
+          {booking.report_records?.customer && (
+            <p className="mt-1 text-xs font-semibold text-dash-muted">
+              Recorded customer payment <span className="capitalize">{booking.report_records.customer.status}</span>
+            </p>
+          )}
+          {booking.report_records?.agent && (
+            <p className="mt-1 text-xs font-semibold text-dash-muted">
+              Recorded agent payout <span className="capitalize">{booking.report_records.agent.status}</span>
+            </p>
+          )}
+          {booking.report_records?.supplier && (
+            <p className="mt-1 text-xs font-semibold text-dash-muted">
+              Supplier recorded <span className="capitalize">{booking.report_records.supplier.status}</span>
+            </p>
+          )}
           {booking.payment_capture_retry_pending && (
             <p className="mt-1 text-[10px] font-bold text-red-600">Capture retrying</p>
           )}

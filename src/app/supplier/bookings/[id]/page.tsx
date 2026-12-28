@@ -1,7 +1,7 @@
 ﻿"use client";
 
-import { bookingCurrencyFormatter } from "@/lib/utils/bookingCurrency";
-import { RecordedPaymentStatus } from "@/components/bookings/RecordedPaymentStatus";
+import { supplierPayableDisplay } from "@/lib/utils/bookingCurrency";
+import { RecordedPaymentStatus, supplierPaymentLabel } from "@/components/bookings/RecordedPaymentStatus";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -459,16 +459,7 @@ export default function SupplierBookingDetailPage() {
   const bookingId = params.id as string;
   const [booking, setBooking] = useState<Booking | null>(null);
   const currencyDisplay = useCurrency();
-  const recordedMoney = currencyDisplay.formatExact;
-  const displayMoney = bookingCurrencyFormatter(booking?.pricing_snapshot, currencyDisplay);
-  const money = (value: string | number | undefined, currency = "USD") => {
-    if (value === undefined || value === null) return "-";
-    const displayed = displayMoney(value, currency);
-    const recorded = recordedMoney(value, currency);
-    return displayed === recorded
-      ? displayed
-      : <span title={`Recorded settlement amount: ${recorded}`}>{displayed}</span>;
-  };
+  const supplierPayable = supplierPayableDisplay(booking, currencyDisplay);
 
   const [history, setHistory] = useState<StatusHistory[]>([]);
   const [loading, setLoading] = useState(true);
@@ -760,8 +751,11 @@ export default function SupplierBookingDetailPage() {
             <span className="text-emerald-600 font-black text-lg">$</span>
             <h2 className="font-black text-dash-text">Supplier Payments</h2>
           </div>
-          <InfoRow label="Supplier Net Payable" value={money(booking.supplier_payment_summary?.net_payable ?? 0, booking.supplier_payment_summary?.currency ?? booking.currency)} />
-          <InfoRow label="Supplier Payment Status" value={booking.supplier_payment_summary?.payment_status.replace(/_/g, " ") ?? "pending"} />
+          <InfoRow label="Supplier Net Payable" value={
+            supplierPayable.formatted === supplierPayable.recorded ? supplierPayable.formatted :
+              <span title={`Recorded settlement amount: ${supplierPayable.recorded}`}>{supplierPayable.formatted}</span>
+          } />
+          <InfoRow label="Supplier Payment Status" value={supplierPaymentLabel(booking.report_records, booking.supplier_payment_summary?.payment_status)} />
           <InfoRow label="Supplier Payment Date" value={dateStr(booking.supplier_payment_summary?.payment_date)} />
           {booking.cancellation_reason && (
             <div className="mt-3 rounded-xl bg-red-50 border border-red-100 p-3">

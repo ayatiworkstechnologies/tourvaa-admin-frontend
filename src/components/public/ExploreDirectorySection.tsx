@@ -69,7 +69,7 @@ export default function ExploreDirectorySection({
       }
 
       const [countryResult, cityResult, categoryResult] = await Promise.allSettled([
-        fetchPublicCountries(),
+        fetchPublicCountries(true),
         fetchPublicCities(undefined, MAX_DIRECTORY_ITEMS),
         fetchPublicCategories(),
       ]);
