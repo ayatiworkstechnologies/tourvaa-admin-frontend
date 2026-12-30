@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { useCurrency } from "@/hooks/useCurrency";
-import { bookingCurrencyFormatter, supplierPayableDisplay } from "@/lib/utils/bookingCurrency";
+import { agentCommissionQuote, bookingCurrencyFormatter, supplierPayableDisplay } from "@/lib/utils/bookingCurrency";
 
 vi.mock("@/lib/api/client", () => ({ default: {
   get: async (path: string) => ({ data: { data: path === "/currency/rates"
@@ -53,4 +53,28 @@ it("converts booking breakdowns, ledger rows and mixed balances when the header 
   expect(booking()(2280, "NZD")).toBe(booking()(1254, "USD"));
   expect(result.current.formatTotal([{ amount: "99", currency: "CAD" }])).toBe("Conversion unavailable");
   expect(result.current.formatRecord(99, "CAD")).toBe("C$99.00");
+});
+
+it("uses the rounded checkout commission and the locked settlement without a round trip", async () => {
+  const { result } = renderHook(useCurrency);
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  const snapshot = { supplier_currency: "NZD", display_currency: "USD", exchange_rate: "50" };
+  const summary = {
+    transaction_type: "Full Payment", is_reserved: false, currency: "USD", commission_currency: "NZD",
+    amount_paid: "100.05", total_booking_amount: "100.05", commission_base_amount: "2.00",
+    commission_percentage: "10", commission_amount: "0.20", checkout_commission: "10.01",
+    commission_payable: "0.20", commission_status: "pending", invoice_status: "paid",
+    agent_price_after_commission: "90.04",
+  } as const;
+  act(() => result.current.setCode("USD"));
+  expect(agentCommissionQuote(summary, snapshot, result.current)).toEqual({
+    commission: "US$10.01", afterCommission: "US$90.04", payable: "US$10.01",
+  });
+  act(() => result.current.setCode("NZD"));
+  expect(agentCommissionQuote(summary, snapshot, result.current)).toEqual({
+    commission: "NZ$0.20", afterCommission: "NZ$1.80", payable: "NZ$0.20",
+  });
+  expect(agentCommissionQuote({ ...summary, commission_estimate: true, commission_payable: "0.00" },
+    snapshot, result.current)?.payable).toBeNull();
+  act(() => result.current.setCode("USD"));
 });

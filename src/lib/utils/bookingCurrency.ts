@@ -53,15 +53,16 @@ export function supplierPayableDisplay(booking: {
   };
 }
 
-// A reversal zeroes earnings. Reconstruct only the original percentage quote
-// in the displayed currency, so the two rows add up to the visible total.
-export function reversedCommissionQuote(
+// Use the rounded checkout amount where available. Converting a rounded
+// settlement back to checkout can change the original quote by several cents.
+export function agentCommissionQuote(
   summary: AgentPaymentSummary | null | undefined,
   snapshot: BookingCurrencySnapshot | undefined,
   display: Pick<ReturnType<typeof useCurrency>, "code" | "convert" | "outputCode" | "formatExact">,
 ) {
   // Fixed agreements have no percentage base, even when a ledger has an implied rate.
-  if (!summary?.commission_reversed || summary.commission_base_amount == null) return null;
+  if (!summary || summary.commission_base_amount == null) return null;
+  if (!summary.commission_reversed && summary.checkout_commission == null) return null;
   const source = summary.currency.toUpperCase();
   const amount = Number(summary.total_booking_amount);
   const rate = Number(snapshot?.exchange_rate);
@@ -72,9 +73,15 @@ export function reversedCommissionQuote(
   const total = Math.round((locked ? amount / rate : display.convert(amount, source)) * 100);
   const basisPoints = Math.round(Number(summary.commission_percentage) * 100);
   if (!Number.isSafeInteger(total) || total < 0 || !Number.isInteger(basisPoints) || basisPoints < 0 || basisPoints > 10000) return null;
-  const commission = Math.round(total * basisPoints / 10000);
+  const commission = summary.commission_reversed
+    ? Math.round(total * basisPoints / 10000)
+    : Math.round((locked ? Number(summary.commission_amount) : display.convert(Number(summary.checkout_commission), source)) * 100);
+  if (!Number.isSafeInteger(commission) || commission < 0 || commission > total) return null;
+  const formatted = display.formatExact(commission / 100, currency);
   return {
-    commission: display.formatExact(commission / 100, currency),
+    commission: formatted,
+    payable: !summary.commission_reversed && !summary.commission_estimate &&
+      Number(summary.commission_payable) === Number(summary.commission_amount) ? formatted : null,
     afterCommission: display.formatExact((total - commission) / 100, currency),
   };
 }

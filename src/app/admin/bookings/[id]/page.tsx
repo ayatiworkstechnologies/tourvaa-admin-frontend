@@ -2,7 +2,7 @@
 
 import { agentPaymentDueDate } from "@/lib/utils/date";
 
-import { bookingCurrencyFormatter, reversedCommissionQuote, supplierPayableDisplay } from "@/lib/utils/bookingCurrency";
+import { bookingCurrencyFormatter, agentCommissionQuote, supplierPayableDisplay } from "@/lib/utils/bookingCurrency";
 import { RecordedPaymentStatus, AgentConfirmationDownload, supplierPaymentLabel } from "@/components/bookings/RecordedPaymentStatus";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -288,7 +288,7 @@ export default function BookingDetailPage() {
   const financialCurrency = booking?.pricing_snapshot?.supplier_currency || booking?.supplier_breakdown?.currency || booking?.currency;
   const formatDisplayCurrency = bookingCurrencyFormatter(booking?.pricing_snapshot, currencyDisplay);
   const supplierPayable = supplierPayableDisplay(booking, currencyDisplay);
-  const reversedQuote = reversedCommissionQuote(booking?.agent_payment_summary, booking?.pricing_snapshot, currencyDisplay);
+  const commissionQuote = agentCommissionQuote(booking?.agent_payment_summary, booking?.pricing_snapshot, currencyDisplay);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
   const [actionMsg, setActionMsg] = useState("");
@@ -1307,7 +1307,9 @@ export default function BookingDetailPage() {
                       {booking.booking_source === "agent" && (
                         <DetailField
                           label="Agent Commission Payable"
-                          value={formatDisplayCurrency(booking.agent_commission_amount, financialCurrency)}
+                          value={booking.agent_payment_summary
+                            ? commissionQuote?.payable ?? formatDisplayCurrency(booking.agent_payment_summary.commission_payable, booking.agent_payment_summary.commission_currency)
+                            : "-"}
                         />
                       )}
                       <DetailField
@@ -1384,7 +1386,7 @@ export default function BookingDetailPage() {
                         </p>
                       )}
                       {booking.agent_payment_summary.is_reserved && booking.agent_payment_summary.commission_reversed && (
-                        <DetailField label="Commission Payable to Agent" value={formatDisplayCurrency(booking.agent_payment_summary.commission_payable, booking.agent_payment_summary.commission_currency)} />
+                        <DetailField label="Commission Payable to Agent" value={commissionQuote?.payable ?? formatDisplayCurrency(booking.agent_payment_summary.commission_payable, booking.agent_payment_summary.commission_currency)} />
                       )}
                       <DetailField label="Agent Transaction Type" value={booking.agent_payment_summary.transaction_type} />
                       {booking.agent_payment_summary.is_reserved ? (
@@ -1399,12 +1401,12 @@ export default function BookingDetailPage() {
                           />
                           <DetailField
                             label="Agent Price After Commission"
-                            value={reversedQuote?.afterCommission ?? formatDisplayCurrency(booking.agent_payment_summary.agent_price_after_commission, booking.agent_payment_summary.currency)}
+                            value={commissionQuote?.afterCommission ?? formatDisplayCurrency(booking.agent_payment_summary.agent_price_after_commission, booking.agent_payment_summary.currency)}
                             highlight
                           />
                           <DetailField
                             label={booking.agent_payment_summary.commission_estimate ? "Estimated Agent Commission" : "Agent Commission Amount"}
-                            value={reversedQuote?.commission ?? formatDisplayCurrency(booking.agent_payment_summary.commission_amount, booking.agent_payment_summary.commission_currency)}
+                            value={commissionQuote?.commission ?? formatDisplayCurrency(booking.agent_payment_summary.commission_amount, booking.agent_payment_summary.commission_currency)}
                           />
                           <DetailField
                             label="Invoice Status"
@@ -1435,16 +1437,16 @@ export default function BookingDetailPage() {
                           />
                           <DetailField
                             label="Commission Amount"
-                            value={reversedQuote?.commission ?? formatDisplayCurrency(booking.agent_payment_summary.commission_amount, booking.agent_payment_summary.commission_currency)}
+                            value={commissionQuote?.commission ?? formatDisplayCurrency(booking.agent_payment_summary.commission_amount, booking.agent_payment_summary.commission_currency)}
                           />
                           <DetailField
                             label="Agent Price After Commission"
-                            value={reversedQuote?.afterCommission ?? formatDisplayCurrency(booking.agent_payment_summary.agent_price_after_commission, booking.agent_payment_summary.currency)}
+                            value={commissionQuote?.afterCommission ?? formatDisplayCurrency(booking.agent_payment_summary.agent_price_after_commission, booking.agent_payment_summary.currency)}
                             highlight
                           />
                           <DetailField
                             label="Commission Payable to Agent"
-                            value={formatDisplayCurrency(booking.agent_payment_summary.commission_payable, booking.agent_payment_summary.commission_currency)}
+                            value={commissionQuote?.payable ?? formatDisplayCurrency(booking.agent_payment_summary.commission_payable, booking.agent_payment_summary.commission_currency)}
                           />
                           <DetailField
                             label="Commission Status"

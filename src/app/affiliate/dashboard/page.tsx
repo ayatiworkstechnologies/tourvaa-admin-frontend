@@ -26,7 +26,7 @@ import { affiliateApprovalStatus, isApprovedAffiliate } from "@/lib/auth/affilia
 import type { CommissionTotals } from "@/lib/api/services/affiliateService";
 type Summary = { commissions_by_currency?: CommissionTotals[]; total_conversions?: number; total_commission?: string; pending_commission?: string; available_commission?: string; currency?: string };
 type AffLink = { id: number; ref_code: string; label: string; destination_url: string; is_active: boolean; total_clicks?: number; total_conversions?: number };
-type Conversion = { id: number; booking_code?: string; commission_amount: string; currency: string; status: string; converted_at?: string };
+type Conversion = { earned_amount?: string; receipt_base?: string; id: number; booking_code?: string; commission_amount: string; currency: string; status: string; converted_at?: string };
 
 function statusCls(s: string) {
   const v = (s || "").toLowerCase();
@@ -295,7 +295,7 @@ function ApprovedAffiliateDashboard() {
                     <p className="text-xs text-dash-muted">{c.converted_at ? new Date(c.converted_at).toLocaleDateString() : ""}</p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-purple-700">{format(c.commission_amount, c.currency || "USD")}</span>
+                    <span className="text-sm font-bold text-purple-700">{c.earned_amount != null ? format(c.earned_amount, c.currency || "USD") : format(c.commission_amount, c.currency || "USD")}</span>
                     <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${statusCls(c.status)}`}>{c.status}</span>
                   </div>
                 </div>

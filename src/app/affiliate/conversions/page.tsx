@@ -7,7 +7,7 @@ import { useToast } from "@/hooks/useToast";
 import DataTable, { DataTableColumn } from "@/components/ui/DataTable";
 import { useCurrency } from "@/hooks/useCurrency";
 
-type Conversion = { commission_cap_reduction?: string | null; commission_before_cap?: string | null; recorded_status?: string; id: number; booking_code?: string; booking_amount?: string; commission_percentage?: number; commission_amount: string; currency: string; status: string; created_at?: string };
+type Conversion = { earned_amount?: string; receipt_base?: string; commission_cap_reduction?: string | null; commission_before_cap?: string | null; recorded_status?: string; id: number; booking_code?: string; booking_amount?: string; commission_percentage?: number; commission_amount: string; currency: string; status: string; created_at?: string };
 
 function statusCls(s: string) {
   const v = (s || "").toLowerCase();
@@ -28,7 +28,7 @@ export default function ConversionsPage() {
   const limit = 20;
 
   const totalCommission = formatTotal(conversions.map(row => ({
-    amount: row.commission_amount, currency: row.currency,
+    amount: row.earned_amount ?? row.commission_amount, currency: row.currency,
   })));
 
   useEffect(() => {
@@ -60,12 +60,15 @@ export default function ConversionsPage() {
     },
     { key: "date", header: "Date", className: "text-xs text-dash-body", render: (c) => c.created_at ? new Date(c.created_at).toLocaleDateString() : "-" },
     { key: "booking", header: "Booking", className: "font-mono text-xs text-dash-body", render: (c) => c.booking_code || `#${c.id}` },
-    { key: "booking_amount", header: "Commission Base", className: "text-xs text-dash-body", render: (c) => format(c.booking_amount, c.currency || "USD") },
+    { key: "booking_amount", header: "Commission Base", className: "text-xs text-dash-body", render: (c) => c.receipt_base != null ? format(c.receipt_base, c.currency || "USD") : format(c.booking_amount, c.currency || "USD") },
     { key: "commission_perc", header: "Commission %", className: "text-xs text-dash-body", render: (c) => `${c.commission_percentage ?? "-"}%` },
     { key: "commission", header: "Commission", className: "text-sm font-bold text-purple-700", render: (c) => (
       <>
-        {format(c.commission_amount, c.currency || "USD")}
-        {c.commission_before_cap && <span className="block text-xs text-amber-800">
+        {c.earned_amount != null ? format(c.earned_amount, c.currency || "USD") : format(c.commission_amount, c.currency || "USD")}
+        {c.earned_amount != null && Number(c.earned_amount) !== Number(c.commission_amount) && (
+          <span className="block text-xs text-dash-muted">Recorded {format(c.commission_amount, c.currency || "USD")}</span>
+        )}
+        {c.earned_amount == null && c.commission_before_cap && <span className="block text-xs text-amber-800">
           Commission cap applied · Before cap {format(c.commission_before_cap, c.currency || "USD")}
           {c.commission_cap_reduction && <> / Reduction {format(c.commission_cap_reduction, c.currency || "USD")}</>}
         </span>}

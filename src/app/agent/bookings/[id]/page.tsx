@@ -2,7 +2,7 @@
 
 import { agentPaymentDueDate } from "@/lib/utils/date";
 
-import { bookingCurrencyFormatter, reversedCommissionQuote } from "@/lib/utils/bookingCurrency";
+import { bookingCurrencyFormatter, agentCommissionQuote } from "@/lib/utils/bookingCurrency";
 import { RecordedPaymentStatus, AgentConfirmationDownload } from "@/components/bookings/RecordedPaymentStatus";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -158,7 +158,7 @@ export default function AgentBookingDetailPage({ params }: { params: Promise<{ i
   const currencyDisplay = useCurrency();
   const recordedMoney = currencyDisplay.formatExact;
   const displayMoney = bookingCurrencyFormatter(booking?.pricing_snapshot, currencyDisplay);
-  const reversedQuote = reversedCommissionQuote(booking?.agent_payment_summary, booking?.pricing_snapshot, currencyDisplay);
+  const commissionQuote = agentCommissionQuote(booking?.agent_payment_summary, booking?.pricing_snapshot, currencyDisplay);
   const money = (value: string | number | undefined, currency = "USD") => {
     if (value === undefined || value === null) return "-";
     const displayed = displayMoney(value, currency);
@@ -494,17 +494,17 @@ export default function AgentBookingDetailPage({ params }: { params: Promise<{ i
                   {booking.agent_payment_summary.effective_commission_percentage && ` (${booking.agent_payment_summary.effective_commission_percentage}% of the eligible amount)`}.
                 </p>
               )}
-              <InfoRow label="Agent Price After Commission" value={reversedQuote?.afterCommission ?? money(booking.agent_payment_summary.agent_price_after_commission, booking.agent_payment_summary.currency)} />
-              <InfoRow label={booking.agent_payment_summary.commission_estimate ? "Estimated Agent Commission" : "Agent Commission Amount"} value={reversedQuote?.commission ?? money(booking.agent_payment_summary.commission_amount, booking.agent_payment_summary.commission_currency)} />
+              <InfoRow label="Agent Price After Commission" value={commissionQuote?.afterCommission ?? money(booking.agent_payment_summary.agent_price_after_commission, booking.agent_payment_summary.currency)} />
+              <InfoRow label={booking.agent_payment_summary.commission_estimate ? "Estimated Agent Commission" : "Agent Commission Amount"} value={commissionQuote?.commission ?? money(booking.agent_payment_summary.commission_amount, booking.agent_payment_summary.commission_currency)} />
               <InfoRow label="Amount Paid by Agent" value={money(booking.agent_payment_summary.amount_paid, booking.agent_payment_summary.currency)} />
               {booking.agent_payment_summary.is_reserved ? <>
                 {booking.agent_payment_summary.commission_reversed && (
-                  <InfoRow label="Commission Payable to Agent" value={money(booking.agent_payment_summary.commission_payable, booking.agent_payment_summary.commission_currency)} />
+                  <InfoRow label="Commission Payable to Agent" value={commissionQuote?.payable ?? money(booking.agent_payment_summary.commission_payable, booking.agent_payment_summary.commission_currency)} />
                 )}
                 <InfoRow label="Invoice Status" value={<Pill status={booking.agent_payment_summary.invoice_status}>{booking.agent_payment_summary.invoice_status.replaceAll("_", " ")}</Pill>} />
                 <InfoRow label="Payment Due Date" value={agentPaymentDueDate(booking)} />
               </> : <>
-                <InfoRow label="Commission Payable to Agent" value={money(booking.agent_payment_summary.commission_payable, booking.agent_payment_summary.commission_currency)} />
+                <InfoRow label="Commission Payable to Agent" value={commissionQuote?.payable ?? money(booking.agent_payment_summary.commission_payable, booking.agent_payment_summary.commission_currency)} />
                 <InfoRow label="Commission Status" value={<Pill status={booking.agent_payment_summary.commission_status}>{booking.agent_payment_summary.commission_status.replaceAll("_", " ")}</Pill>} />
                 <InfoRow label="Commission Payment Date" value={dateText(booking.agent_payment_summary.commission_payment_date)} />
               </>}

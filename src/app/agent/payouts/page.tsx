@@ -14,6 +14,8 @@ type LedgerEntry = {
   booking_code?: string;
   tour_name?: string;
   commission_amount?: string | number;
+  earned_amount?: string | number;
+  earned_pending?: string | number;
   commission_percentage?: string | number;
   amount_paid?: string | number;
   amount_pending?: string | number;
@@ -75,9 +77,9 @@ export default function AgentPayoutsPage() {
     { key: "tour", header: "Tour", className: "font-bold text-dash-text", render: (entry) => entry.tour_name || "Tour booking" },
     { key: "booking", header: "Booking", render: (entry) => entry.booking_id ? <Link href={`/agent/bookings/${entry.booking_id}`} className="font-bold text-dash-brand hover:underline">{entry.booking_code || `Booking #${entry.booking_id}`}</Link> : "-" },
     { key: "rate", header: "Commission", className: "text-right", render: (entry) => `${entry.commission_percentage ?? 0}%` },
-    { key: "earned", header: "Earned", className: "text-right font-bold text-dash-text", render: (entry) => money(entry.commission_amount, entry.currency) },
+    { key: "earned", header: "Earned", className: "text-right font-bold text-dash-text", render: (entry) => money(entry.earned_amount ?? entry.commission_amount, entry.currency) },
     { key: "paid", header: "Paid", className: "hidden text-right sm:table-cell", render: (entry) => money(entry.amount_paid, entry.currency) },
-    { key: "outstanding", header: "Outstanding", className: "hidden text-right md:table-cell", render: (entry) => money(entry.amount_pending, entry.currency) },
+    { key: "outstanding", header: "Outstanding", className: "hidden text-right md:table-cell", render: (entry) => money(entry.earned_pending ?? entry.amount_pending, entry.currency) },
     { key: "status", header: "Status", render: (entry) => <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${statusClass(entry.status)}`}>{entry.status || "pending"}</span> },
   ];
 

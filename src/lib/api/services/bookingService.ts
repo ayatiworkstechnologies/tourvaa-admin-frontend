@@ -146,6 +146,7 @@ export type AgentPaymentSummary = {
   commission_payable: string;
   commission_status: string;
   commission_payment_date?: string | null;
+  checkout_commission?: string | null;
   agent_price_after_commission: string;
   invoice_status: string;
   payment_due_date?: string | null;
