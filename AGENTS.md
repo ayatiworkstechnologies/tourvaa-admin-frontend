@@ -10,11 +10,24 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # Tourvaa frontend
 
+## Task scope
+
+- Fix only the requested bugs or listed corrections. Treat screenshots and documents as evidence within that scope. For a review or question, report findings without editing unless asked.
+- Trace the cause and make the smallest complete fix. Touch another module or repository only when the fix requires it. Preserve unrelated behavior and edits. Skip incidental cleanup, refactors, upgrades and formatting.
+- Reuse known context. Search by exact error, route or symbol and read only relevant sections. Limit logs to the failure and nearby lines. Avoid repeated reads and runs unless something changed.
+- Stop when the requested behavior is verified. Briefly report the fix, targeted checks and any remaining blocker. Flag unrelated serious risks separately without expanding the task.
+
 ## Working in this repository
 
-- Run commands from this directory. The FastAPI service lives in the sibling `backend` repository. Check each working tree before editing and preserve unrelated changes.
-- Use the npm lockfile. Run `npm ci` for a fresh checkout and `npm test` for the flow suites, Vitest and TypeScript. The API contract suite uses the backend Python environment. Run `npm run lint -- <changed files>` for focused lint checks.
+- Work from this directory. The FastAPI service lives in the sibling `tourvaa-admin-backend` repository. Check the affected working trees and preserve unrelated edits. Use `npm ci` for a fresh checkout.
 - Use synthetic fixtures for local checks. Keep live bookings, outbound email, payment gateways and production CMS publishing out of test runs.
+
+## Focused testing and CI/CD
+
+- Run only checks for the changed behavior and affected callers. For documentation, check the diff and changed commands or paths. Leave full suites, builds and scans to CI unless requested or required to reproduce a failure.
+- Lint changed source files with `npm run lint -- <paths>`. Target the relevant Vitest file, flow or Playwright case. On Windows use `.\node_modules\.bin\vitest.cmd run --pool=threads <file>`.
+- For API changes run `node tests/api-contract.test.mjs` with the sibling backend. Report any missing coverage.
+- For CI/CD issues inspect the affected commit and first failing step in `.github/workflows/ci-cd.yml`. Reproduce that step first. Preserve all gates and distinguish local results from GitHub and deployment status.
 
 ## Security and portal behaviour
 

@@ -1,29 +1,69 @@
-/** Cross-repository API contract check. Requires Python and the sibling backend
- * checked out alongside this repo (e.g. local dev with both repos cloned
- * side by side). CI checks out only one repo at a time, so this check is
- * structurally unrunnable there and skips instead of failing the build. */
+/** Runs backend source and OpenAPI checks against a sibling checkout.
+ * Single-repository CI can omit the checkout when no read token is available. */
 import { existsSync, readFileSync, readdirSync } from "fs";
 import { dirname, extname, join, relative, resolve } from "path";
 import { spawnSync } from "child_process";
 import { fileURLToPath } from "url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const backendCandidates = [
-  process.env.TOURVAA_BACKEND_ROOT,
-  resolve(root, "../tourvaa-admin-backend"),
-  resolve(root, "../backend"),
-].filter(Boolean);
+const backendCandidates = process.env.TOURVAA_BACKEND_ROOT
+  ? [resolve(process.env.TOURVAA_BACKEND_ROOT)]
+  : [resolve(root, "../tourvaa-admin-backend"), resolve(root, "../backend")];
 const backendRoot = backendCandidates.find((candidate) => existsSync(candidate));
 
 if (!backendRoot) {
   console.log("\n=== Frontend / Backend API Contract ===\n");
-  if (process.env.CI) {
-    console.log("  skipped: backend checkout not found (expected in single-repo CI)");
+  if (process.env.CI && process.env.TOURVAA_REQUIRE_BACKEND !== "true" && !process.env.TOURVAA_BACKEND_ROOT) {
+    console.log("  skipped: backend route and portal source checks require BACKEND_CHECKOUT_TOKEN in single-repo CI");
     process.exit(0);
   }
   console.error("  failed: backend checkout not found; set TOURVAA_BACKEND_ROOT when it is not a sibling directory");
   process.exit(1);
 }
+
+// Keep the seven backend source assertions alongside the OpenAPI checks.
+// The Agent and Supplier UI suites always run, including on fork PRs.
+const readBackend = (path) => readFileSync(resolve(backendRoot, path), "utf8");
+function check(label, condition) {
+  if (!condition) {
+    console.error(`  FAIL ${label}`);
+    process.exitCode = 1;
+  } else {
+    console.log(`  ok ${label}`);
+  }
+}
+const bookingService = readBackend("app/services/bookings.py");
+check(
+  "provisional unpaid bookings stay agent-visible but remain hidden from operational portals",
+  bookingService.includes('if role != "agent":') &&
+    bookingService.includes('Booking.payment_status.notin_(("unpaid", "pending", "failed"))') &&
+    bookingService.includes("Booking.agent_hidden_at.is_(None)"),
+);
+check(
+  "remove-from-bookings eligibility requires an abandoned agent gateway checkout",
+  bookingService.includes('data["has_abandoned_gateway_payment"]') &&
+    bookingService.includes('Payment.payment_status == "abandoned"') &&
+    bookingService.includes('Payment.gateway.in_(("stripe", "paypal"))'),
+);
+const agentService = readBackend("app/services/agents.py");
+const notificationTriggers = readBackend("app/utils/notification_triggers.py");
+check("commission requests notify admins in-app and by email", agentService.includes("notify_agent_commission_requested") && notificationTriggers.includes('notification_type="agent_commission_requested"') && notificationTriggers.includes('key="agent_commission_requested"'));
+check("commission decisions notify the agent in-app and by email", agentService.includes("notify_agent_commission_decision") && notificationTriggers.includes('notification_type=f"agent_commission_{decision}"') && notificationTriggers.includes('f"agent_commission_{decision}"'));
+check("supplier assignment creates both an in-app notification and durable email delivery", bookingService.includes("def _notify_supplier_booking_assigned") && bookingService.includes('notification_type="supplier_booking_assigned"') && bookingService.includes('_notify_supplier_booking_assigned(db, booking, event="booking_created")') && bookingService.includes('_notify_supplier_booking_assigned(db, booking, event="supplier_assigned")'));
+check(
+  "supplier booking detail masks agent reservation payment state before rendering actions",
+  bookingService.includes('data = _hide_agent_reservation_payment_from_supplier(_supplier_safe(data, booking), booking)') &&
+    bookingService.includes('data["booking_status"] = (') &&
+    bookingService.includes('"pending_supplier_acceptance"'),
+);
+const tourService = readBackend("app/services/tours.py");
+const cmsService = readBackend("app/services/cms.py");
+check(
+  "supplier operating currency is authoritative for tours and pricing slabs",
+  cmsService.includes('payload["currency"] = supplier.currency.strip().upper()') &&
+    tourService.includes("_apply_tour_currency") &&
+    !tourService.includes("_normalize_pricing_to_usd"),
+);
 
 const registryScript = [
   "import json",
@@ -87,4 +127,4 @@ if (uniqueMissing.length) {
   process.exit(1);
 }
 console.log(`  ok all ${calls.length} statically declared frontend API calls match FastAPI routes`);
-console.log("\nContract: passed");
+console.log(process.exitCode ? "\nContract: failed" : "\nContract: passed");

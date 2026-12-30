@@ -1,18 +1,11 @@
 /** Supplier journey contract checks. No server required. */
-import { existsSync, readFileSync } from "fs";
+import { readFileSync } from "fs";
 import { dirname, resolve } from "path";
 import { fileURLToPath } from "url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 // Normalise CRLF so multi-line needles match regardless of the checkout's line endings.
 const read = (path) => readFileSync(resolve(root, path), "utf8").replace(/\r\n/g, "\n");
-const backendRoot = [
-  process.env.TOURVAA_BACKEND_ROOT,
-  resolve(root, "../tourvaa-admin-backend"),
-  resolve(root, "../backend"),
-].filter(Boolean).find((path) => existsSync(path));
-if (!backendRoot) throw new Error("Tourvaa backend not found; set TOURVAA_BACKEND_ROOT");
-const readBackend = (path) => readFileSync(resolve(backendRoot, path), "utf8");
 let passed = 0;
 let failed = 0;
 
@@ -90,16 +83,8 @@ check("dashboard retains date-range and status filtering", dashboard.includes("<
 check("dashboard provides loading and filtered empty states", dashboard.includes("BookingSkeleton") && dashboard.includes("No bookings match these filters"));
 
 const bookingDetail = read("src/app/supplier/bookings/[id]/page.tsx");
-const bookingService = readBackend("app/services/bookings.py");
-check("supplier assignment creates both an in-app notification and durable email delivery", bookingService.includes("def _notify_supplier_booking_assigned") && bookingService.includes('notification_type="supplier_booking_assigned"') && bookingService.includes('_notify_supplier_booking_assigned(db, booking, event="booking_created")') && bookingService.includes('_notify_supplier_booking_assigned(db, booking, event="supplier_assigned")'));
 check("supplier dashboard action count cannot be zero when a visible booking needs a decision", dashboard.includes("awaiting_action_count") && dashboard.includes("visibleAwaitingAction") && dashboard.includes("Math.max("));
 check("supplier can accept pending supplier requests without agent settlement details", bookingDetail.includes('v === "pending_supplier_acceptance"') && bookingDetail.includes("Accept Booking") && bookingDetail.includes("Decline") && !bookingDetail.includes("paymentReady"));
-check(
-  "supplier booking detail masks agent reservation payment state before rendering actions",
-  bookingService.includes('data = _hide_agent_reservation_payment_from_supplier(_supplier_safe(data, booking), booking)') &&
-    bookingService.includes('data["booking_status"] = (') &&
-    bookingService.includes('"pending_supplier_acceptance"'),
-);
 check("decline includes a required reason", bookingDetail.includes('{ reason: declineReason }'));
 check("supplier cancellation confirms the applicable liability", ["supplier_cancellation_terms", "Confirm booking cancellation", "no cancellation charge", "liability_percentage", "Yes, continue"].every((text) => bookingDetail.includes(text)));
 check("supplier withdrawal stays internal to Tourvaa", bookingDetail.includes("awaiting internal supplier reassignment") && !bookingDetail.includes("Booking cancelled. Customer has been notified."));
@@ -363,14 +348,6 @@ check(
   tourPricing.includes("Adult (each)") && tourPricing.includes("Child (each)"),
 );
 const tourForm = read("src/components/cms/TourFormPage.tsx");
-const tourService = readBackend("app/services/tours.py");
-const cmsService = readBackend("app/services/cms.py");
-check(
-  "supplier operating currency is authoritative for tours and pricing slabs",
-  cmsService.includes('payload["currency"] = supplier.currency.strip().upper()') &&
-    tourService.includes("_apply_tour_currency") &&
-    !tourService.includes("_normalize_pricing_to_usd"),
-);
 check("supplier tour media accepts a clearly labelled itinerary and trip-notes PDF", tourForm.includes("Itinerary PDF (Trip Notes)"));
 const assetUpload = read("src/components/operations/AdminAssetUpload.tsx");
 check("public tour media is explicitly routed to the public-only Cloudinary tour folder", tourForm.includes('assetScope="tour"') && assetUpload.includes('form.append("scope", assetScope)'));

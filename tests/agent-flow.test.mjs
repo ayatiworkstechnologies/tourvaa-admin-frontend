@@ -1,17 +1,10 @@
 /** Agent journey contract checks. No server required. */
-import { existsSync, readFileSync } from "fs";
+import { readFileSync } from "fs";
 import { dirname, resolve } from "path";
 import { fileURLToPath } from "url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (path) => readFileSync(resolve(root, path), "utf8");
-const backendRoot = [
-  process.env.TOURVAA_BACKEND_ROOT,
-  resolve(root, "../tourvaa-admin-backend"),
-  resolve(root, "../backend"),
-].filter(Boolean).find((path) => existsSync(path));
-if (!backendRoot) throw new Error("Tourvaa backend not found; set TOURVAA_BACKEND_ROOT");
-const readBackend = (path) => readFileSync(resolve(backendRoot, path), "utf8");
 let passed = 0;
 let failed = 0;
 
@@ -113,19 +106,6 @@ const paymentModal = read("src/components/bookings/BookingPaymentModal.tsx");
 check("agent payment has a usable non-production fallback when live gateways are absent", paymentModal.includes("Complete test payment") && paymentModal.includes("gateways?.test_mode_available && !gateways.stripe && !gateways.paypal"));
 check("payment method loading failures are visible and retryable", paymentModal.includes("Payment methods could not be loaded.") && paymentModal.includes("Retry payment methods") && paymentModal.includes("loadGateways"));
 check("unpaid gateway returns show payment-required copy and can be removed only from My Bookings", detail.includes("Payment Required") && detail.includes("hide-from-agent") && detail.includes("Remove from Bookings") && detail.includes("canRemoveUnpaidBooking") && detail.includes("has_abandoned_gateway_payment === true"));
-const bookingService = readBackend("app/services/bookings.py");
-check(
-  "provisional unpaid bookings stay agent-visible but remain hidden from operational portals",
-  bookingService.includes('if role != "agent":') &&
-    bookingService.includes('Booking.payment_status.notin_(("unpaid", "pending", "failed"))') &&
-    bookingService.includes("Booking.agent_hidden_at.is_(None)"),
-);
-check(
-  "remove-from-bookings eligibility requires an abandoned agent gateway checkout",
-  bookingService.includes('data["has_abandoned_gateway_payment"]') &&
-    bookingService.includes('Payment.payment_status == "abandoned"') &&
-    bookingService.includes('Payment.gateway.in_(("stripe", "paypal"))'),
-);
 check("agent booking handles Stripe and PayPal returns", detail.includes('/payments/stripe/confirm-return') && detail.includes('/payments/paypal/capture') && detail.includes('"/payments/abandon-pending"'));
 check("booking detail failures can be retried", detail.includes("setRefreshKey") && detail.includes("Retry"));
 
@@ -158,10 +138,6 @@ check("agent profile advances after each completed onboarding module", profile.i
 check("agent profile keeps years in operation synchronized with the admin business record", agencyDetails.includes("years_in_business: parseInt(form.years_in_operation) || 0") && adminAgentDetail.includes("Number(record?.years_in_operation || 0) > 0"));
 check("admins select and can later change an agent operating currency", reviewList.includes('module === "agents" ? [') && reviewList.includes('label: "Operating Currency"') && adminAgentDetail.includes("Change operating currency") && adminAgentDetail.includes('updateReviewRecord("agents", id, { currency: String(payload.currency || "") })'));
 check("agent profile captures and saves monthly customer volume", agencyDetails.includes("monthly_customers_count: string") && agencyDetails.includes("monthly_customers_count: parseInt(form.monthly_customers_count) || 0") && agencyDetails.includes(">Monthly Customers<"));
-const agentService = readBackend("app/services/agents.py");
-const notificationTriggers = readBackend("app/utils/notification_triggers.py");
-check("commission requests notify admins in-app and by email", agentService.includes("notify_agent_commission_requested") && notificationTriggers.includes('notification_type="agent_commission_requested"') && notificationTriggers.includes('key="agent_commission_requested"'));
-check("commission decisions notify the agent in-app and by email", agentService.includes("notify_agent_commission_decision") && notificationTriggers.includes('notification_type=f"agent_commission_{decision}"') && notificationTriggers.includes('f"agent_commission_{decision}"'));
 
 const layout = read("src/app/agent/layout.tsx");
 const portalTheme = read("src/lib/constants/portalThemes.ts");
