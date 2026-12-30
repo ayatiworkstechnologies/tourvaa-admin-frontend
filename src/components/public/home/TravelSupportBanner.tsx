@@ -1,6 +1,6 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element */
+import MarketingImage from "@/components/public/MarketingImage";
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
@@ -66,7 +66,10 @@ export default function TravelSupportBanner({
   return (
     <section className="group relative w-full overflow-hidden py-14 sm:py-18 bg-white flex items-center min-h-[210px] sm:min-h-[240px]">
       {/* Full panoramic background image - left aligned so agents remain clearly in frame */}
-      <img
+      <MarketingImage
+        fill
+        sizes="100vw"
+        fetchPriority="low"
         src={image}
         alt={heading}
         className="absolute inset-0 h-full w-full object-cover object-left md:object-[left_center] transition-transform duration-700 ease-out group-hover:scale-[1.01]"

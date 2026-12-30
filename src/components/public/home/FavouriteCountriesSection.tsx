@@ -1,6 +1,6 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element */
+import MarketingImage from "@/components/public/MarketingImage";
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
@@ -182,7 +182,10 @@ export default function FavouriteCountriesSection({
                     className="relative block h-full w-full overflow-hidden rounded-[24px] bg-slate-900 border border-slate-100 active:scale-[0.99] transition-transform duration-200"
                   >
                     {/* Full-bleed image */}
-                    <img
+                    <MarketingImage
+                      fill
+                      sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+                      fetchPriority="low"
                       src={country.image}
                       alt={country.name}
                       className="absolute inset-0 h-full w-full object-cover"
@@ -281,7 +284,10 @@ export default function FavouriteCountriesSection({
               className="group relative h-[390px] lg:h-[410px] w-full overflow-hidden rounded-[24px] bg-slate-900 transition-all duration-500 [transition-timing-function:cubic-bezier(0.16,1,0.3,1)] hover:shadow-2xl hover:-translate-y-1.5 focus:outline-none block active:scale-[0.98] cursor-pointer"
             >
               {/* Full-bleed image */}
-              <img
+              <MarketingImage
+                fill
+                sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+                fetchPriority="low"
                 src={country.image}
                 alt={country.name}
                 className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-110"

@@ -1,6 +1,6 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element */
+import MarketingImage from "@/components/public/MarketingImage";
 
 import React, { useEffect, useState } from "react";
 import PrimaryCtaButton from "@/components/public/PrimaryCtaButton";
@@ -64,7 +64,10 @@ export default function AboutTourvaaBanner({
   return (
     <section className="relative w-full overflow-hidden py-14 sm:py-18 bg-[#1e2a22]">
       {/* High-res Panoramic Mountain Background */}
-      <img
+      <MarketingImage
+        fill
+        sizes="100vw"
+        fetchPriority="low"
         src={image}
         alt="About Tourvaa - Alpine mountain landscape"
         className="absolute inset-0 h-full w-full object-cover object-center"

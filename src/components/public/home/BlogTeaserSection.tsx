@@ -1,6 +1,6 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element */
+import MarketingImage from "@/components/public/MarketingImage";
 
 import React, { useEffect, useState } from "react";
 import { BlogTeaserBlock, fetchContentBlock } from "@/lib/api/publicClient";
@@ -59,7 +59,10 @@ export default function BlogTeaserSection({
         <div className="group grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-10 items-center overflow-hidden rounded-[24px] border border-slate-200/80 bg-white p-5 sm:p-6 lg:p-7 shadow-xs hover:border-slate-300 hover:shadow-lg transition-all duration-500 [transition-timing-function:cubic-bezier(0.16,1,0.3,1)]">
           {/* Left Image: rounded-[18px] with smooth hover zoom */}
           <div className="relative h-[280px] sm:h-[340px] lg:h-[400px] w-full overflow-hidden rounded-[18px] bg-slate-100 shadow-sm">
-            <img
+            <MarketingImage
+              fill
+              sizes="(min-width: 1024px) 50vw, 100vw"
+              fetchPriority="low"
               src={image}
               alt="Travellers with backpacks hiking on a trail"
               className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-106"

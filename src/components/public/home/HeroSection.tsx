@@ -199,26 +199,26 @@ export default function HeroSection({
   }, [initialBanners, initialCountries, initialHeroExtras]);
 
   const banner = banners[bannerIndex];
-  const heroImage = banner?.image
-    ? mediaUrl(banner.image)
-    : "/images/hero-1.jpg";
+  // A video-only CMS banner should show its own first frame.
+  const heroImage = banner?.image ? mediaUrl(banner.image) : banner?.video ? "" : "/images/hero-1.jpg";
   const videoUrl = banner?.video ? mediaUrl(banner.video) : "";
   const heroVideo = failedVideos.has(videoUrl) ? "" : videoUrl;
   const next = banners.length > 1 ? banners[(bannerIndex + 1) % banners.length] : undefined;
   const nextVideo = next?.video ? mediaUrl(next.video) : "";
-  const poster = heroVideo && !banner.image
+  const poster = heroVideo && heroImage.startsWith("/") && !heroImage.startsWith("//")
     ? getImageProps({ src: heroImage, alt: "", width: 640, height: 360 }).props.src
-    : heroImage;
+    : heroImage || undefined;
 
   // The timer is only for images and failed videos. Healthy videos play in full.
   useEffect(() => {
     if (banners.length < 2 || heroVideo) return;
+    if (!heroImage && !banners.some(item => item.image || !item.video || !failedVideos.has(mediaUrl(item.video)))) return;
     const timer = window.setTimeout(
       () => setBannerIndex((index) => (index + 1) % banners.length),
-      7000,
+      videoUrl && !heroImage ? 0 : 7000,
     );
     return () => window.clearTimeout(timer);
-  }, [bannerIndex, banners.length, heroVideo]);
+  }, [bannerIndex, banners, heroVideo, heroImage, videoUrl, failedVideos]);
 
   // A blocked autoplay or a stalled download must not freeze the carousel.
   // Browsers can defer playback in background tabs, so count only visible time.
@@ -238,7 +238,7 @@ export default function HeroSection({
       window.clearTimeout(timer);
       if (document.hidden) return;
       timer = window.setTimeout(() => {
-        if (video.error || video.currentTime === 0) {
+        if (video.error || (video.currentTime === 0 && (banners.length > 1 || heroImage))) {
           setFailedVideos((urls) => new Set(urls).add(heroVideo));
         }
       }, video.error ? 0 : 10000);
@@ -249,7 +249,7 @@ export default function HeroSection({
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", checkPlayback);
     };
-  }, [heroVideo, bannerIndex]);
+  }, [heroVideo, bannerIndex, banners.length, heroImage]);
 
   const heroTitle = bannerStatus === "ready" ? (banner?.title || "Endless destinations. One easy search.") : "Find your next tour";
 
@@ -288,7 +288,7 @@ export default function HeroSection({
                 playsInline
                 className="h-full w-full object-cover object-center"
               />
-            ) : (
+            ) : heroImage ? (
               <MarketingImage
                 fill
                 sizes="(max-width: 639px) calc(100vw - 24px), (max-width: 1480px) calc(100vw - 40px), 1440px"
@@ -298,7 +298,7 @@ export default function HeroSection({
                 alt={banner?.title || "Scenic mountain lake landscape"}
                 className="h-full w-full object-cover object-center scale-105 transition-transform duration-1000"
               />
-            )}
+            ) : null}
             {/* Warm just the next clip after playback starts, never the entire carousel. */}
             {heroVideo && playingId === banner.id && next && nextVideo && nextVideo !== heroVideo && !failedVideos.has(nextVideo) && (
               <video key={next.id} src={nextVideo} preload="metadata" muted playsInline hidden aria-hidden="true" />

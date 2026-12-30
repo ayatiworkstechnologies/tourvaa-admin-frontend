@@ -216,7 +216,7 @@ export default function HomeTestimonialsSection({
                       <div className="mt-6 flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
                         <div className="flex items-center gap-3 min-w-0">
                           {review.image ? (
-                            <img
+                            <img loading="lazy" decoding="async"
                               src={review.image}
                               alt={review.name}
                               className="h-10 w-10 shrink-0 rounded-full object-cover shadow-sm border border-slate-100 transition-transform duration-200 group-hover:scale-105"
@@ -297,7 +297,7 @@ export default function HomeTestimonialsSection({
             <div className="mt-6 flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
               <div className="flex items-center gap-3.5 min-w-0">
                 {selectedReview.image ? (
-                  <img
+                  <img loading="lazy" decoding="async"
                     src={selectedReview.image}
                     alt={selectedReview.name}
                     className="h-12 w-12 shrink-0 rounded-full object-cover shadow-sm border border-slate-100"

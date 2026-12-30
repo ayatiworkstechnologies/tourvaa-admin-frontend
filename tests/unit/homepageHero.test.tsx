@@ -1,8 +1,12 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import MaintenanceGate from "@/components/maintenance/MaintenanceGate";
+import AboutTourvaaBanner from "@/components/public/home/AboutTourvaaBanner";
 import HeroSection from "@/components/public/home/HeroSection";
 import { fetchHomepageBanners, type CmsBanner } from "@/lib/api/publicClient";
 
+vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
 vi.mock("@/lib/api/publicClient", () => ({
   fetchHomepageBanners: vi.fn(), fetchContentBlock: async () => ({}), fetchPublicCountries: async () => [],
 }));
@@ -58,7 +62,7 @@ it("starts the first public clip without refetching and warms only the next one 
   const first = container.querySelector("video")!;
   expect(first).toHaveAttribute("preload", "auto");
   expect(first).toHaveAttribute("src", clips[0].video);
-  expect(first.poster).toContain("hero-1.jpg");
+  expect(first).not.toHaveAttribute("poster");
   expect(container.querySelectorAll("video")).toHaveLength(1);
   fireEvent.playing(first);
   const next = container.querySelector("video[hidden]")!;
@@ -73,10 +77,12 @@ it("starts the first public clip without refetching and warms only the next one 
   expect(next).toHaveAttribute("autoplay");
 });
 
-it("falls back to an image after a video error and advances without retrying a broken clip", () => {
+it("falls back to the CMS image after a video error and advances without retrying a broken clip", () => {
   vi.useFakeTimers();
   try {
-    const { container } = render(<HeroSection initialBanners={clips} />);
+    const playlist = [{ ...clips[0], image: "/storage/approved.jpg" }, ...clips.slice(1)];
+    const { container } = render(<HeroSection initialBanners={playlist} />);
+    expect(decodeURIComponent(container.querySelector("video")!.poster)).toContain("/storage/approved.jpg");
     fireEvent.error(container.querySelector("video")!);
     expect(screen.getByRole("img", { name: "Clip 1" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Search tours" })).toBeEnabled();
@@ -107,10 +113,40 @@ it("recovers when an autoplay request never starts", () => {
     const { container } = render(<HeroSection initialBanners={clips} />);
     act(() => vi.advanceTimersByTime(10000));
     expect(container.querySelector("video")).toBeNull();
-    expect(screen.getByRole("img", { name: "Clip 1" })).toBeInTheDocument();
-    act(() => vi.advanceTimersByTime(7000));
+    expect(container.querySelector("img")).toBeNull();
+    act(() => vi.advanceTimersByTime(1));
     expect(container.querySelector("video")).toHaveAttribute("src", clips[1].video);
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("keeps a slow single clip mounted without inserting a stock photo", () => {
+  vi.useFakeTimers();
+  try {
+    const { container } = render(<HeroSection initialBanners={[clips[0]]} />);
+    act(() => vi.advanceTimersByTime(12000));
+    const video = container.querySelector("video")!;
+    expect(video).toHaveAttribute("src", clips[0].video);
+    fireEvent.error(video);
+    expect(container.querySelector("img, video")).toBeNull();
+    expect(screen.getByRole("button", { name: "Search tours" })).toBeEnabled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("preloads the availability check without revealing the homepage during maintenance checks", () => {
+  const html = renderToStaticMarkup(<MaintenanceGate>Hidden homepage</MaintenanceGate>);
+  expect(html).toContain('href="/api/settings/public"');
+  expect(html).toContain('as="fetch"');
+  expect(html).not.toContain("Hidden homepage");
+});
+
+it("loads a responsive lower banner at low priority", () => {
+  const html = renderToStaticMarkup(<AboutTourvaaBanner image="/storage/about.jpg" />);
+  expect(html).toContain('loading="lazy"');
+  expect(html).toContain('sizes="100vw"');
+  expect(html.toLowerCase()).toContain('srcset=');
+  expect(html.toLowerCase()).toContain('fetchpriority="low"');
 });

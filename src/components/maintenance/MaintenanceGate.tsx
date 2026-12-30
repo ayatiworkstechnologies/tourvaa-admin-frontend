@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { preload } from "react-dom";
 import { usePathname } from "next/navigation";
 import { LuClock3, LuRefreshCw } from "react-icons/lu";
 import { fetchPublicSettings } from "@/lib/api/publicClient";
@@ -67,7 +68,11 @@ export default function MaintenanceGate({ children }: { children: React.ReactNod
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAdminRoute]);
 
-  if (state === "checking") return <LoadingScreen />;
+  if (state === "checking") {
+    // Start the gate request in the initial HTML while the homepage JS loads.
+    if (pathname === "/") preload("/api/settings/public", { as: "fetch", crossOrigin: "anonymous", fetchPriority: "high" });
+    return <LoadingScreen />;
+  }
   if (state === "enabled") return <MaintenanceScreen onRetry={checkMaintenanceMode} />;
   return children;
 }

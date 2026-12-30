@@ -74,7 +74,7 @@ export function ExtraCardsSection({ section, background }: { section: HomeExtraS
             <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-2 sm:p-2.5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md">
               {card.image && (
                 <div className="relative h-48 w-full overflow-hidden rounded-xl bg-slate-100">
-                  <img src={mediaUrl(card.image)} alt={card.title} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+                  <img loading="lazy" decoding="async" src={mediaUrl(card.image)} alt={card.title} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
                 </div>
               )}
               <div className="flex flex-1 flex-col px-1 pb-1 pt-3">
@@ -108,7 +108,7 @@ export function ExtraOfferSection({ section }: { section: HomeExtraSection }) {
         <div className="relative overflow-hidden rounded-[26px] bg-pub-primary shadow-xl">
           {section.image && (
             <>
-              <img src={mediaUrl(section.image)} alt="" className="absolute inset-0 h-full w-full object-cover" />
+              <img loading="lazy" decoding="async" src={mediaUrl(section.image)} alt="" className="absolute inset-0 h-full w-full object-cover" />
               <div className="absolute inset-0 bg-gradient-to-r from-[#0B1F3A] via-[#0B1F3A]/80 to-[#0B1F3A]/10" />
             </>
           )}
@@ -168,7 +168,7 @@ export function ExtraBlogsSection({ section, background }: { section: HomeExtraS
           <Link key={post.id} href={`/blogs/${post.slug}`} className="group flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-2 sm:p-2.5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md">
             <div className="relative h-44 w-full overflow-hidden rounded-xl bg-slate-100">
               {post.featured_image && (
-                <img src={mediaUrl(post.featured_image)} alt={post.title} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+                <img loading="lazy" decoding="async" src={mediaUrl(post.featured_image)} alt={post.title} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
               )}
             </div>
             <div className="flex flex-1 flex-col px-1 pb-1 pt-3">
@@ -214,7 +214,7 @@ export function ExtraImageTextSection({ section, background }: { section: HomeEx
       <div className="grid grid-cols-1 items-center gap-8 md:grid-cols-2 lg:gap-14">
         {section.image && (
           <div className={`overflow-hidden rounded-[22px] border border-slate-200/80 shadow-sm ${imageFirst ? "md:order-1" : "md:order-2"}`}>
-            <img src={mediaUrl(section.image)} alt={section.title} className="h-full max-h-[420px] w-full object-cover" />
+            <img loading="lazy" decoding="async" src={mediaUrl(section.image)} alt={section.title} className="h-full max-h-[420px] w-full object-cover" />
           </div>
         )}
         <div className={imageFirst ? "md:order-2" : "md:order-1"}>

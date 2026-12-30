@@ -1,6 +1,6 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element */
+import MarketingImage from "@/components/public/MarketingImage";
 
 import React, { useEffect, useState } from "react";
 import { LuPlane as Plane } from "react-icons/lu";
@@ -137,7 +137,10 @@ export default function AirportTransfersBanner({
             aria-label="Visit Brightlane Airport Transfers"
             className="relative block h-[280px] sm:h-[340px] lg:h-[380px] w-full overflow-hidden rounded-[18px] bg-slate-100 shadow-sm"
           >
-            <img
+            <MarketingImage
+              fill
+              sizes="(min-width: 1024px) 50vw, 100vw"
+              fetchPriority="low"
               src={image}
               alt="Luxury airport chauffeur transfer in front of international arrivals terminal"
               className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-106"
