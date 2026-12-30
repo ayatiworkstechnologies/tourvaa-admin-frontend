@@ -1,5 +1,7 @@
 "use client";
 
+import { supplierPayableDisplay, type BookingCurrencySnapshot } from "@/lib/utils/bookingCurrency";
+
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { LuCircleAlert as AlertCircle, LuCalendarCheck as CalendarCheck, LuCircleCheckBig as CheckCircle2, LuClock3 as Clock3, LuEye as Eye, LuFilter as Filter, LuCircleX as XCircle } from "react-icons/lu";
@@ -23,7 +25,8 @@ type Booking = {
   total_travellers?: number;
   booking_status: string;
   payment_status?: string;
-  supplier_payment_summary?: { payment_status?: string } | null;
+  pricing_snapshot?: BookingCurrencySnapshot;
+  supplier_payment_summary?: { payment_status?: string; net_payable: string; currency: string } | null;
   report_records?: import("@/lib/api/services/bookingService").RecordedPayments;
   supplier_acceptance_status?: string;
   cancellation_source?: string | null;
@@ -96,15 +99,11 @@ function paymentColors(s: string) {
 }
 
 export default function SupplierBookingsPage() {
-  const { format: displayMoney, formatExact: recordedMoney } = useCurrency();
-  const money = (value: string | number | undefined, currency = "USD") => {
-    if (value === undefined || value === null) return "-";
-    const displayed = displayMoney(value, currency);
-    const recorded = recordedMoney(value, currency);
-    return displayed === recorded
-      ? displayed
-      : <span title={`Recorded settlement amount: ${recorded}`}>{displayed}</span>;
-  };
+  const currencyDisplay = useCurrency();
+  function supplierNet(booking: Parameters<typeof supplierPayableDisplay>[0]) {
+    const { formatted, recorded } = supplierPayableDisplay(booking, currencyDisplay);
+    return formatted === recorded ? formatted : <span title={`Recorded settlement amount: ${recorded}`}>{formatted}</span>;
+  }
   const toast = useToast();
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [savingDueDateId, setSavingDueDateId] = useState<number | null>(null);
@@ -196,7 +195,7 @@ export default function SupplierBookingsPage() {
       const status = b.supplier_payment_summary?.payment_status;
       const recorded = b.report_records?.supplier?.status;
       return <div className="space-y-1">
-        {recorded && <p className="text-xs font-bold capitalize">Recorded {recorded}</p>}
+        {recorded && <p className="text-xs font-bold capitalize">Recorded {recorded.replaceAll("_", " ")}</p>}
         {recorded && <span className="text-xs text-dash-muted">Settlement </span>}
         {status ? <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${paymentColors(status)}`}>{status.replaceAll("_", " ")}</span> : <span className="text-xs text-dash-subtle">-</span>}
       </div>;
@@ -221,7 +220,7 @@ export default function SupplierBookingsPage() {
         );
       },
     },
-    { key: "amount", header: "Amount", className: "whitespace-nowrap font-semibold text-dash-text", render: (b) => money(b.final_amount ?? b.total_amount ?? 0, b.currency) },
+    { key: "amount", header: "Supplier Net Payable", className: "whitespace-nowrap font-semibold text-dash-text", render: (b) => supplierNet(b) },
   ];
 
   return (

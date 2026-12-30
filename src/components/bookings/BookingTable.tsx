@@ -169,7 +169,7 @@ export default function BookingTable({
           )}
           {booking.report_records?.supplier && (
             <p className="mt-1 text-xs font-semibold text-dash-muted">
-              Supplier recorded <span className="capitalize">{booking.report_records.supplier.status}</span>
+              Supplier recorded <span className="capitalize">{booking.report_records.supplier.status.replaceAll("_", " ")}</span>
             </p>
           )}
           {booking.payment_capture_retry_pending && (

@@ -70,6 +70,9 @@ export type AudienceReportRow = (SupplierReportRow | AgentReportRow | CustomerRe
   completed_value: string;
   partner_earnings: string;
   supplier_payable: string;
+  supplier_deposit?: string;
+  cancelled_bookings?: number;
+  cancelled_value?: string;
   paid: string;
   pending: string;
   overdue: string;
@@ -78,7 +81,7 @@ export type AudienceReportRow = (SupplierReportRow | AgentReportRow | CustomerRe
   commission_outstanding: string;
   commission_overdue: string;
 };
-export type ReportRecord = { status: "pending" | "paid" | "overdue"; reference: string };
+export type ReportRecord = { status: "pending" | "paid" | "partially_paid" | "overdue"; reference: string; deposit?: string; deposit_currency?: string };
 
 export async function saveReportStatus(bookingId: number, audience: ReportAudience, party_id: number, record: ReportRecord) {
   const response = await api.patch<ApiDataResponse<ReportRecord>>(
@@ -90,6 +93,8 @@ export type AudienceBookingDetail = {
   overdue?: string;
   commission_overdue?: string;
   supplier_payable?: string;
+  supplier_deposit?: string;
+  deposit_currency?: string;
   recorded_payment?: ReportRecord | null;
   commission_capped?: boolean;
   booking_id: number;

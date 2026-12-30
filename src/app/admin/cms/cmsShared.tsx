@@ -615,11 +615,11 @@ const PARTNER_FOOTER_LINK_DEFAULTS = {
 } as const;
 
 const legalMetadataFields = [
-  { key: "support_title", label: "Bottom callout heading", type: "text" },
-  { key: "support_message", label: "Bottom callout message", type: "textarea" },
+  { key: "support_title", group: "Contact banner at the bottom of the page", label: "Banner heading", placeholder: "Need Clarification on This Policy?", type: "text" },
+  { key: "support_message", label: "Banner message", type: "textarea" },
   { key: "support_label", label: "Contact button label", type: "text" },
   { key: "support_link", label: "Contact button path or HTTPS link", type: "text" },
-  { key: "last_updated", label: "Last Updated", type: "date", hint: "Set the date of the published policy revision." },
+  { key: "last_updated", group: "Policy revision", label: "Last Updated", type: "date", hint: "Set the date of the published policy revision." },
   { key: "policy_version", label: "Policy Version", type: "text", placeholder: "e.g. 2.5" },
 ] as const;
 
@@ -1896,7 +1896,7 @@ export function ContentBlockPanel({ tab, onChanged, onRecordsPreview, onValuesPr
                     </button>
                   ) : f.type === "textarea" ? (
                     <textarea
-                      aria-label={tab.key.startsWith("contact-page-") ? f.label : undefined}
+                      aria-label={f.label}
                       rows={4}
                       value={values[f.key] ?? ""}
                       onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
@@ -1905,7 +1905,7 @@ export function ContentBlockPanel({ tab, onChanged, onRecordsPreview, onValuesPr
                   ) : (
                     <input
                       type={f.type === "url" || f.type === "email" || f.type === "number" || f.type === "date" ? f.type : "text"}
-                      aria-label={tab.key.startsWith("contact-page-") || f.key === "last_updated" || f.key === "policy_version" ? f.label : undefined}
+                      aria-label={f.label}
                       value={values[f.key] ?? ""}
                       placeholder={f.placeholder}
                       onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}

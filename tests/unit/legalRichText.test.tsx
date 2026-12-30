@@ -29,11 +29,13 @@ describe("Legal rich text", () => {
       const tab = CONTENT_BLOCK_TABS.find((item) => item.blockKey === `${block}_hero`)!;
       render(<ContentBlockPanel tab={tab} />);
       fireEvent.change(await screen.findByLabelText("Last Updated"), { target: { value: "2026-12-17" } });
+      fireEvent.change(screen.getByLabelText("Banner heading"), { target: { value: "Ask us" } });
+      fireEvent.change(screen.getByLabelText("Contact button path or HTTPS link"), { target: { value: "/contact" } });
       fireEvent.change(screen.getByLabelText("Policy Version"), { target: { value: "2.5" } });
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
       await waitFor(() => expect(api.put).toHaveBeenCalledWith(`/cms/content-blocks/${block}_hero`, {
         expected_version: 3,
-        data: expect.objectContaining({ title: "Published policy", last_updated: "2026-12-17", policy_version: "2.5" }),
+        data: expect.objectContaining({ title: "Published policy", last_updated: "2026-12-17", policy_version: "2.5", support_title: "Ask us", support_link: "/contact" }),
       }));
     },
   );

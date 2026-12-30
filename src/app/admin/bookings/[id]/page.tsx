@@ -1295,6 +1295,11 @@ export default function BookingDetailPage() {
                         label="Total Booking Amount"
                         value={formatDisplayCurrency(booking.final_amount, booking.currency)}
                       />
+                      {booking.price_source && <DetailField label="Price source" value={booking.price_source.replaceAll("_", " ")} />}
+                      {booking.supplier_base_amount != null && <DetailField label="Supplier base price" value={formatDisplayCurrency(booking.supplier_base_amount, financialCurrency)} />}
+                      {booking.admin_markup_amount != null && <DetailField label="Tourvaa markup" value={formatDisplayCurrency(booking.admin_markup_amount, financialCurrency)} />}
+                      {booking.supplier_discount_share_amount != null && <DetailField label="Supplier-funded discount" value={formatDisplayCurrency(booking.supplier_discount_share_amount, financialCurrency)} />}
+                      {booking.tourvaa_discount_share_amount != null && <DetailField label="Tourvaa-funded discount" value={formatDisplayCurrency(booking.tourvaa_discount_share_amount, financialCurrency)} />}
                       <DetailField
                         label="Supplier Net Payable"
                         value={supplierPayable.formatted}

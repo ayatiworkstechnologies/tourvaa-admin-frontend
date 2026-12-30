@@ -52,7 +52,8 @@ function partyName(row: AudienceReportRow) {
 function reportColumns(audience: ReportAudience): [keyof AudienceReportRow, string][] {
   if (audience === "supplier") return [
     ["completed_bookings", "Completed bookings"], ["amount", "Total booking value"],
-    ["partner_earnings", "Supplier net earnings"], ["completed_value", "Completed booking value"],
+    ["completed_value", "Completed booking value"], ["partner_earnings", "Supplier net earnings"],
+    ["supplier_deposit", "Deposit"],
     ["supplier_payable", "Supplier net payable"],
   ];
   if (audience === "customer") return [["amount", "Booking value"], ["paid", "Paid"], ["pending", "Pending"], ["overdue", "Overdue"]];
@@ -62,15 +63,20 @@ function reportColumns(audience: ReportAudience): [keyof AudienceReportRow, stri
   ];
 }
 
-function ReportStatusControl({ booking, audience, party, editable, onSaved }: {
+function ReportStatusControl({ booking, audience, party, editable, money, onSaved }: {
   booking: AudienceBookingDetail;
   audience: ReportAudience;
   party: number;
   editable: boolean;
-  onSaved: (record: ReportRecord) => void;
+  money: (value: string | number) => string;
+  onSaved: (record: ReportRecord, depositChanged: boolean) => void;
 }) {
   const toast = useToast();
   const saved = booking.recorded_payment;
+  const [deposit, setDeposit] = useState(saved?.deposit ?? "0.00");
+  const supplier = audience === "supplier";
+  const depositChanged = supplier && Number(deposit) !== Number(saved?.deposit ?? 0);
+  const currency = booking.deposit_currency ?? booking.currency;
   const [status, setStatus] = useState<ReportRecord["status"]>(saved?.status ?? "pending");
   const [reference, setReference] = useState(saved?.reference ?? "");
   const [saving, setSaving] = useState(false);
@@ -78,7 +84,10 @@ function ReportStatusControl({ booking, audience, party, editable, onSaved }: {
   async function save() {
     setSaving(true);
     try {
-      onSaved(await saveReportStatus(booking.booking_id, audience, party, { status, reference: reference.trim() }));
+      onSaved(await saveReportStatus(booking.booking_id, audience, party, {
+        status, reference: reference.trim(),
+        ...(depositChanged ? { deposit, deposit_currency: currency } : {}),
+      }), depositChanged);
       toast.success("Report updated. Transactions and approvals are unchanged.");
     } catch (reason) {
       toast.error(getApiErrorMessage(reason) || "Could not record the status.");
@@ -90,23 +99,38 @@ function ReportStatusControl({ booking, audience, party, editable, onSaved }: {
     <fieldset disabled={saving} className="mt-2 grid min-w-0 gap-2 print:hidden">
           <select aria-label={`Payment status for ${booking.booking_code}`} className="min-w-0 rounded border p-2" value={status}
             onChange={(event) => setStatus(event.target.value as ReportRecord["status"])}>
-            <option value="pending">Pending</option><option value="paid">Paid</option><option value="overdue">Overdue</option>
+            <option value="pending">Pending</option><option value="paid">Paid</option>{supplier && <option value="partially_paid">Partially Paid</option>}<option value="overdue">Overdue</option>
           </select>
           <input aria-label={`Reference for ${booking.booking_code}`} placeholder="Reference required" className="min-w-0 rounded border p-2" maxLength={128}
             value={reference} onChange={(event) => setReference(event.target.value)} />
           <button type="button" className="rounded bg-dash-brand p-2 text-white disabled:opacity-50"
-            disabled={!reference.trim() || (status === saved?.status && reference.trim() === saved.reference)} onClick={save}>
+            disabled={!reference.trim() || (supplier && (!deposit || Number(deposit) < 0)) || (!depositChanged && status === saved?.status && reference.trim() === saved.reference)} onClick={save}>
             {saving ? "Saving…" : "Save record"}
           </button>
         </fieldset>
   );
   return (
+    <>
+      {supplier && <>
+        <td className="px-4 py-4">
+          <p>{money(booking.supplier_deposit ?? 0)}</p>
+          {editable && <label className="mt-2 block text-xs print:hidden">Total deposit ({currency})
+            <input aria-label={`Deposit for ${booking.booking_code} (${currency})`} type="number" min="0" step="0.01"
+              disabled={saving} className="mt-1 block w-32 rounded border p-2" value={deposit}
+              onChange={event => setDeposit(event.target.value)} />
+          </label>}
+        </td>
+        <td className="px-4 py-4 font-bold">{money(booking.supplier_payable ?? 0)}</td>
+      </>}
+      <td className="px-4 py-4">
     <div className="min-w-44 space-y-1 text-xs">
       {audience === "customer" && <div>Booking <StatusBadge value={booking.payment_status} /></div>}
-      <p>Recorded {label.toLowerCase()} <strong className="capitalize">{saved?.status ?? "pending"}</strong></p>
+      <p>Recorded {label.toLowerCase()} <strong className="capitalize">{(saved?.status ?? "pending").replaceAll("_", " ")}</strong></p>
       {saved && <p className="break-all">{saved.reference}</p>}
       {controls}
     </div>
+      </td>
+    </>
   );
 }
 
@@ -121,8 +145,8 @@ const AUDIENCE_DETAIL_COPY: Record<ReportAudience, { title: string; valueLabel: 
   supplier: {
     title: "Supplier end-to-end report",
     valueLabel: "Supplier net earnings",
-    explanation: "Net earnings include all eligible bookings. Net payable includes completed bookings only, before subtracting any payouts. Cancelled bookings are excluded.",
-    flow: ["Assigned bookings", "Customer collections", "Supplier net payable", "Tourvaa revenue"],
+    explanation: "Net earnings include all eligible bookings. Net payable is net earnings less recorded deposits. Enter the cumulative deposit in the supplier currency and save with a reference. Cancelled bookings are shown separately.",
+    flow: ["Bookings overview", "Booking values", "Payments", "Revenue"],
   },
   agent: {
     title: "Agent end-to-end report",
@@ -330,11 +354,12 @@ export default function CreateReportPage() {
     const needle = bookingSearch.trim().toLowerCase();
     return detail.bookings.filter((booking) => {
       const matchesSearch = !needle || [booking.booking_code, booking.tour_name, booking.customer_name].some((value) => String(value || "").toLowerCase().includes(needle));
-      return matchesSearch && (!bookingStatus || booking.booking_status === bookingStatus);
+      return matchesSearch && (!bookingStatus || (audience === "supplier" ? booking.recorded_payment?.status ?? "pending" : booking.booking_status) === bookingStatus);
     });
-  }, [detail, bookingSearch, bookingStatus]);
+  }, [detail, bookingSearch, bookingStatus, audience]);
   const detailName = detail ? (partyName(detail.identity)) : "";
-  const detailBookingStatuses = detail ? Array.from(new Set(detail.bookings.map((booking) => booking.booking_status))).sort() : [];
+  const paymentOptions = audience === "supplier" ? ["pending", "paid", "partially_paid", "overdue"] : ["pending", "paid", "overdue"];
+  const detailBookingStatuses = audience === "supplier" ? paymentOptions : detail ? Array.from(new Set(detail.bookings.map((booking) => booking.booking_status))).sort() : [];
   const columns = reportColumns(audience);
   const supplierReport = audience === "supplier";
   const partnerReport = audience === "agent" || audience === "affiliate";
@@ -343,15 +368,15 @@ export default function CreateReportPage() {
     { label: `${audience}s included`, value: filteredRows.length },
     { label: "Approved / verified", value: approvedRecords },
     { label: "Total bookings", value: totalBookings },
-    { label: "Total booking value", value: money(totalValue) },
-    ...columns.filter(([key]) => key !== "amount").map(([key, label]) => {
-      const total = filteredRows.reduce((sum, row) => sum + Number(row[key]), 0);
+    ...(!supplierReport ? [{ label: "Total booking value", value: money(totalValue) }] : []),
+    ...columns.filter(([key]) => supplierReport || key !== "amount").map(([key, label]) => {
+      const total = filteredRows.reduce((sum, row) => sum + Number(row[key] ?? 0), 0);
       return { label, value: key === "completed_bookings" ? total : money(total) };
     }),
   ];
   const detailCopy = AUDIENCE_DETAIL_COPY[audience];
   const partnerEarningsLabel = detailCopy.valueLabel;
-  const paymentBreakdown = (["pending", "paid", "overdue"] as const).map(status => ({
+  const paymentBreakdown = paymentOptions.map(status => ({
         status,
         count: detail?.bookings.filter(item => (item.recorded_payment?.status ?? "pending") === status).length ?? 0,
       }));
@@ -432,7 +457,7 @@ export default function CreateReportPage() {
                 <div className="overflow-x-auto"><table className="w-full min-w-[1180px] text-left text-sm"><thead className="bg-dash-bg text-xs text-dash-muted"><tr><th className="px-4 py-3 font-bold">{supplierReport ? "ID / Code" : "ID"}</th><th className="px-4 py-3 font-bold">Name & contact</th><th className="px-4 py-3 font-bold">Status</th><th className="px-4 py-3 font-bold">Bookings</th>{columns.map(([key, label]) => <th key={key} className="px-4 py-3 font-bold">{label}</th>)}<th className="px-4 py-3 text-right font-bold print:hidden">Action</th></tr></thead><tbody className="divide-y divide-dash-border-soft">{visibleRows.map((row) => {
                   const id = partyId(row);
                   const name = partyName(row);
-                  return <tr key={id} className="align-top hover:bg-dash-bg/60"><td className="px-4 py-4"><p className="font-black text-dash-text">#{id}</p>{!customerReport && <p className="mt-1 text-xs text-dash-muted">{row.code || "No code"}</p>}</td><td className="px-4 py-4"><p className="font-bold text-dash-text">{name}</p><p className="mt-1 text-xs text-dash-muted">{row.email || "No email"}</p><p className="mt-0.5 text-xs text-dash-subtle">{row.phone || "No phone"}</p></td><td className="px-4 py-4"><StatusBadge value={row.status || "unknown"} /></td><td className="px-4 py-4 font-semibold text-dash-body">{row.bookings}</td>{columns.map(([key]) => <td key={key} className={key === "supplier_payable" ? "px-4 py-4 font-bold text-dash-brand" : "px-4 py-4 font-semibold text-dash-body"}>{key === "completed_bookings" ? row.completed_bookings : money(Number(row[key]))}</td>)}<td className="px-4 py-4 text-right print:hidden"><button type="button" onClick={() => void openDetail(row)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-dash-border bg-white px-3 text-xs font-black text-dash-brand transition hover:border-dash-brand hover:bg-[#EDF5FF] active:translate-y-px"><Eye size={15} /> View report</button></td></tr>;
+                  return <tr key={id} className="align-top hover:bg-dash-bg/60"><td className="px-4 py-4"><p className="font-black text-dash-text">#{id}</p>{!customerReport && <p className="mt-1 text-xs text-dash-muted">{row.code || "No code"}</p>}</td><td className="px-4 py-4"><p className="font-bold text-dash-text">{name}</p><p className="mt-1 text-xs text-dash-muted">{row.email || "No email"}</p><p className="mt-0.5 text-xs text-dash-subtle">{row.phone || "No phone"}</p></td><td className="px-4 py-4"><StatusBadge value={row.status || "unknown"} /></td><td className="px-4 py-4 font-semibold text-dash-body">{row.bookings}</td>{columns.map(([key]) => <td key={key} className={key === "supplier_payable" ? "px-4 py-4 font-bold text-dash-brand" : "px-4 py-4 font-semibold text-dash-body"}>{key === "completed_bookings" ? row.completed_bookings : money(Number(row[key] ?? 0))}</td>)}<td className="px-4 py-4 text-right print:hidden"><button type="button" onClick={() => void openDetail(row)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-dash-border bg-white px-3 text-xs font-black text-dash-brand transition hover:border-dash-brand hover:bg-[#EDF5FF] active:translate-y-px"><Eye size={15} /> View report</button></td></tr>;
                 })}</tbody></table></div>
               )}
               {filteredRows.length > pageSize && <div className="flex items-center justify-between border-t border-dash-border-soft px-4 py-3 print:hidden"><p className="text-xs font-semibold text-dash-muted">Page {page} of {totalPages}</p><div className="flex gap-2"><button type="button" onClick={() => setPage((value) => Math.max(1, value - 1))} disabled={page === 1} className="h-9 rounded-lg border border-dash-border px-3 text-xs font-bold text-dash-body disabled:opacity-40">Previous</button><button type="button" onClick={() => setPage((value) => Math.min(totalPages, value + 1))} disabled={page === totalPages} className="h-9 rounded-lg border border-dash-border px-3 text-xs font-bold text-dash-body disabled:opacity-40">Next</button></div></div>}
@@ -455,6 +480,21 @@ export default function CreateReportPage() {
                     </div>
                   </div>
 
+                  {supplierReport ? (
+                    <div className="grid gap-px bg-dash-border-soft sm:grid-cols-2 xl:grid-cols-4">
+                      {[
+                        [["Bookings", detail.summary.bookings], ["Completed bookings", detail.identity.completed_bookings], ["Cancelled bookings", detail.identity.cancelled_bookings ?? 0]],
+                        [["Total booking value", money(detail.summary.booking_value)], ["Completed booking value", money(detail.identity.completed_value)], ["Cancelled booking value", money(detail.identity.cancelled_value ?? 0)]],
+                        [["Customer payments", money(detail.summary.paid)], ["Customer balance", money(detail.summary.pending)]],
+                        [["Supplier net earnings", money(detail.summary.partner_earnings)], ["Supplier net payable", money(detail.identity.supplier_payable)], ["Tourvaa revenue", money(detail.summary.tourvaa_revenue)]],
+                      ].map((items, index) => (
+                        <section key={detailCopy.flow[index]} className="bg-white p-5">
+                          <h3 className="mb-4 font-bold">{detailCopy.flow[index]}</h3>
+                          {items.map(([label, value]) => <div key={label} className="mb-3"><p className="text-xs text-dash-muted">{label}</p><strong>{value}</strong></div>)}
+                        </section>
+                      ))}
+                    </div>
+                  ) : <>
                   <div className="grid border-b border-dash-border-soft bg-white sm:grid-cols-2 xl:grid-cols-4">
                     {detailCopy.flow.map((step, index) => <div key={step} className="flex items-center gap-3 border-dash-border-soft px-5 py-3.5 sm:border-r last:border-r-0"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#EDF5FF] text-xs font-black text-dash-brand">{index + 1}</span><span className="text-xs font-bold text-dash-body">{step}</span></div>)}
                   </div>
@@ -465,11 +505,6 @@ export default function CreateReportPage() {
                       { label: "Travellers", value: detail.summary.travellers, icon: Users },
                       { label: partnerReport ? "Gross booking value" : "Total booking value", value: money(detail.summary.booking_value), icon: CircleDollarSign },
                       customerReport ? { label: "Overdue", value: money(detail.identity.overdue), icon: ReceiptText } : { label: partnerEarningsLabel, value: money(detail.summary.partner_earnings), icon: WalletCards },
-                      ...(supplierReport ? [
-                        { label: "Completed bookings", value: detail.identity.completed_bookings, icon: ReceiptText },
-                        { label: "Completed booking value", value: money(detail.identity.completed_value), icon: CircleDollarSign },
-                        { label: "Supplier net payable", value: money(detail.identity.supplier_payable), icon: WalletCards },
-                      ] : []),
                       { label: audience === "affiliate" ? "Paid by customer" : partnerReport ? "Paid by agent" : supplierReport ? "Customer payments" : "Paid", value: money(detail.summary.paid), icon: CircleDollarSign },
                       { label: audience === "affiliate" ? "Pending from customer" : partnerReport ? "Pending from agent" : supplierReport ? "Customer balance" : "Pending", value: money(detail.summary.pending), icon: ReceiptText },
                       ...(partnerReport ? [
@@ -480,6 +515,8 @@ export default function CreateReportPage() {
                       { label: "Collection rate", value: `${Number(detail.summary.booking_value) > 0 ? Math.round((Number(detail.summary.paid) / Number(detail.summary.booking_value)) * 100) : 0}%`, icon: FileChartColumn },
                     ].map((item) => { const Icon = item.icon; return <div key={item.label} className="bg-white p-5"><Icon size={18} className="text-dash-brand" /><p className="mt-3 text-xs font-bold text-dash-muted">{item.label}</p><p className="mt-1 text-xl font-black text-dash-text">{item.value}</p></div>; })}
                   </div>
+
+                  </>}
 
                   <div className="grid border-t border-dash-border-soft lg:grid-cols-2">
                     <div className="p-5 sm:p-6 lg:border-r lg:border-dash-border-soft">
@@ -496,23 +533,24 @@ export default function CreateReportPage() {
                   <div className="border-t border-dash-border-soft">
                     <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
                       <div><h3 className="font-black text-dash-text">Bookings included</h3><p className="text-xs text-dash-muted">{detailBookings.length} of {detail.bookings.length} bookings shown</p></div>
-                      <div className="flex flex-col gap-2 sm:flex-row print:hidden"><label className="relative"><span className="sr-only">Search bookings</span><Search size={15} className="absolute left-3 top-3 text-dash-subtle" /><input value={bookingSearch} onChange={(event) => setBookingSearch(event.target.value)} placeholder="Booking, tour or customer" className="h-10 rounded-lg border border-dash-border bg-white pl-9 pr-3 text-sm outline-none focus:border-dash-brand" /></label><select value={bookingStatus} onChange={(event) => setBookingStatus(event.target.value)} className="h-10 rounded-lg border border-dash-border bg-white px-3 text-sm font-semibold text-dash-body"><option value="">All booking statuses</option>{detailBookingStatuses.map((status) => <option key={status} value={status}>{readable(status)}</option>)}</select></div>
+                      <div className="flex flex-col gap-2 sm:flex-row print:hidden"><label className="relative"><span className="sr-only">Search bookings</span><Search size={15} className="absolute left-3 top-3 text-dash-subtle" /><input value={bookingSearch} onChange={(event) => setBookingSearch(event.target.value)} placeholder="Booking, tour or customer" className="h-10 rounded-lg border border-dash-border bg-white pl-9 pr-3 text-sm outline-none focus:border-dash-brand" /></label><select value={bookingStatus} onChange={(event) => setBookingStatus(event.target.value)} className="h-10 rounded-lg border border-dash-border bg-white px-3 text-sm font-semibold text-dash-body"><option value="">{supplierReport ? "All payment statuses" : "All booking statuses"}</option>{detailBookingStatuses.map((status) => <option key={status} value={status}>{readable(status)}</option>)}</select></div>
                     </div>
-                    {detailBookings.length === 0 ? <div className="border-t border-dash-border-soft px-5 py-10 text-center text-sm text-dash-muted">No bookings match the selected filters.</div> : <div className="overflow-x-auto border-t border-dash-border-soft"><table className="w-full min-w-[1260px] text-left text-sm"><thead className="bg-dash-bg text-xs text-dash-muted"><tr><th className="px-4 py-3">Booking</th><th className="px-4 py-3">Tour & customer</th><th className="px-4 py-3">Travel</th><th className="px-4 py-3">Status</th>{!supplierReport && <th className="px-4 py-3">Payment</th>}<th className="px-4 py-3">Value</th><th className="px-4 py-3">Paid / pending</th><th className="px-4 py-3">{customerReport ? "Overdue" : partnerEarningsLabel}</th>{supplierReport && <th className="px-4 py-3">Payment</th>}<th className="px-4 py-3">Tourvaa revenue</th><th className="px-4 py-3 text-right print:hidden">Action</th></tr></thead><tbody className="divide-y divide-dash-border-soft">{detailBookings.map((booking) => {
+                    {detailBookings.length === 0 ? <div className="border-t border-dash-border-soft px-5 py-10 text-center text-sm text-dash-muted">No bookings match the selected filters.</div> : <div className="overflow-x-auto border-t border-dash-border-soft"><table className="w-full min-w-[1260px] text-left text-sm"><thead className="bg-dash-bg text-xs text-dash-muted"><tr><th className="px-4 py-3">Booking</th><th className="px-4 py-3">Tour & customer</th><th className="px-4 py-3">Travel</th><th className="px-4 py-3">Status</th>{!supplierReport && <th className="px-4 py-3">Payment</th>}<th className="px-4 py-3">Value</th><th className="px-4 py-3">Paid / pending</th><th className="px-4 py-3">{customerReport ? "Overdue" : partnerEarningsLabel}</th>{supplierReport && <><th className="px-4 py-3">Deposit</th><th className="px-4 py-3">Supplier net payable</th><th className="px-4 py-3">Payment</th></>}<th className="px-4 py-3">Tourvaa revenue</th><th className="px-4 py-3 text-right print:hidden">Action</th></tr></thead><tbody className="divide-y divide-dash-border-soft">{detailBookings.map((booking) => {
                       const paymentCell = (
-                      <td className="px-4 py-4">
-                        <ReportStatusControl key={booking.booking_id} booking={booking} audience={audience} party={partyId(detail.identity)}
-                          editable={hasPermission("reports.admin")} onSaved={(record) => {
+                        <ReportStatusControl money={money} key={booking.booking_id} booking={booking} audience={audience} party={partyId(detail.identity)}
+                          editable={hasPermission("reports.admin")} onSaved={(record, depositChanged) => {
+                            if (depositChanged) {
+                              setRequest(current => current && { ...current });
+                              return;
+                            }
                             setDetail((previous) => previous && previous.identity === detail.identity ? {
                               ...previous, bookings: previous.bookings.map((item) => item.booking_id === booking.booking_id
                                 ? { ...item, recorded_payment: record } : item),
                             } : previous);
                           }} />
-                      </td>
                       );
                       return <tr key={booking.booking_id} className="hover:bg-dash-bg/50"><td className="px-4 py-4"><p className="font-black text-dash-text">{booking.booking_code}</p><p className="mt-1 text-xs text-dash-muted">{booking.booked_at ? new Date(booking.booked_at).toLocaleDateString() : "Date unavailable"}</p></td><td className="px-4 py-4"><p className="font-bold text-dash-text">{booking.tour_name || "Tour unavailable"}</p><p className="mt-1 text-xs text-dash-muted">{booking.customer_name || "Customer unavailable"}</p></td><td className="px-4 py-4"><p className="font-semibold text-dash-body">{booking.travel_date ? new Date(booking.travel_date).toLocaleDateString() : "Not scheduled"}</p><p className="mt-1 text-xs text-dash-muted">{booking.travellers} traveller{booking.travellers === 1 ? "" : "s"}</p></td><td className="px-4 py-4"><StatusBadge value={booking.booking_status} /></td>{!supplierReport && paymentCell}<td className="px-4 py-4 font-black text-dash-text">{money(booking.booking_value)}</td><td className="px-4 py-4"><p className="font-semibold text-emerald-700">{money(booking.paid)}</p><p className="mt-1 text-xs font-semibold text-amber-700">Pending {money(booking.pending)}</p>{partnerReport && <p className="mt-1 text-xs">Overdue {money(booking.overdue ?? 0)}</p>}</td><td className="px-4 py-4 font-bold text-dash-body">{money(customerReport ? booking.overdue ?? 0 : booking.partner_earnings)}{booking.commission_capped && <span className="block text-xs text-amber-800">Commission cap applied</span>}
                         {partnerReport && <span className="mt-1 block text-xs text-dash-muted">Commission overdue {money(booking.commission_overdue ?? 0)}</span>}
-                        {supplierReport && <span className="mt-1 block text-xs text-dash-muted">Payable {money(booking.supplier_payable ?? (booking.booking_status === "completed" ? booking.partner_earnings : 0))}</span>}
                       </td>
                       {supplierReport && paymentCell}<td className="px-4 py-4 font-bold text-dash-body">{money(booking.tourvaa_revenue)}</td><td className="px-4 py-4 text-right print:hidden"><Link href={`/admin/bookings/${booking.booking_id}`} className="inline-flex h-9 items-center rounded-lg border border-dash-border px-3 text-xs font-black text-dash-brand hover:border-dash-brand">Open booking</Link></td></tr>;
                     })}</tbody></table></div>}

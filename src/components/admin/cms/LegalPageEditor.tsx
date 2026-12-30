@@ -19,7 +19,7 @@ function LegalPagePanels({ page }: { page: LegalPage }) {
   return (
     <PageEditor
       sections={[
-        { key: "header", label: "Page Header", tabs: [`${config.tab}-hero`] },
+        { key: "header", label: "Page Header & Contact Banner", tabs: [`${config.tab}-hero`] },
         {
           key: "clauses", label: "Clauses / Sections", keepMounted: true,
           render: (onChanged) => clauses && <ContentBlockPanel tab={clauses} onChanged={onChanged} onRecordsPreview={setDraft} />,

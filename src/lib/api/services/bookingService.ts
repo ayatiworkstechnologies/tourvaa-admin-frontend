@@ -98,6 +98,11 @@ export type Booking = {
   agent_commission_percentage?: string | null;
   agent_commission_amount?: string | null;
   admin_markup_percentage?: string | null;
+  price_source?: string | null;
+  supplier_base_amount?: string | null;
+  admin_markup_amount?: string | null;
+  supplier_discount_share_amount?: string | null;
+  tourvaa_discount_share_amount?: string | null;
   tourvaa_gross_revenue?: string | null;
   affiliate_commission_percentage?: string | null;
   affiliate_commission_amount?: string | null;

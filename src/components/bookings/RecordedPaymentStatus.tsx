@@ -8,7 +8,7 @@ import { getApiErrorMessage } from "@/lib/utils/errorHandler";
 export function supplierPaymentLabel(records?: RecordedPayments, settlement?: string | null) {
   const actual = (settlement || "pending").replaceAll("_", " ");
   const recorded = records?.supplier?.status;
-  return recorded ? `Recorded ${recorded} · Settlement ${actual}` : actual;
+  return recorded ? `Recorded ${recorded.replaceAll("_", " ")} · Settlement ${actual}` : actual;
 }
 
 export function RecordedPaymentStatus({ records }: { records?: RecordedPayments }) {
@@ -17,7 +17,7 @@ export function RecordedPaymentStatus({ records }: { records?: RecordedPayments 
     <div className="my-3 grid gap-1 rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-700">
       {Object.entries(records).map(([party, record]) => (
         <div key={party}>
-          Recorded {party} {party === "customer" ? "payment" : "payout"} <strong className="capitalize">{record.status}</strong>
+          Recorded {party} {party === "customer" ? "payment" : "payout"} <strong className="capitalize">{record.status.replaceAll("_", " ")}</strong>
           {record.reference && <span className="ml-2 break-all text-xs">Ref. {record.reference}</span>}
         </div>
       ))}
