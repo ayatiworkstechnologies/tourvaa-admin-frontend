@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { getImageProps } from "next/image";
 import Link from "next/link";
 import PrimaryCtaButton from "@/components/public/PrimaryCtaButton";
 import {
@@ -25,6 +26,13 @@ import {
 } from "@/lib/api/publicClient";
 import { mediaUrl } from "@/lib/utils/mediaUrl";
 
+function canWarmNextVideo() {
+  const connection = (navigator as Navigator & {
+    connection?: { saveData?: boolean; effectiveType?: string };
+  }).connection;
+  return !connection?.saveData && !["slow-2g", "2g", "3g"].includes(connection?.effectiveType ?? "");
+}
+
 export interface HeroSectionProps {
   initialBanners?: CmsBanner[];
   initialHeroExtras?: Partial<HeroExtrasBlock>;
@@ -39,6 +47,9 @@ export default function HeroSection({
   const [banners, setBanners] = useState<CmsBanner[]>(() => initialBanners?.filter((banner) => banner.is_active) ?? []);
   const [bannerStatus, setBannerStatus] = useState<"loading" | "ready" | "error">(initialBanners === undefined ? "loading" : "ready");
   const [bannerIndex, setBannerIndex] = useState(0);
+  const [failedVideos, setFailedVideos] = useState<Set<string>>(() => new Set());
+  const [playingId, setPlayingId] = useState<number | null>(null);
+  const activeVideo = useRef<HTMLVideoElement>(null);
   const [heroExtras, setHeroExtras] = useState<Partial<HeroExtrasBlock>>(
     initialHeroExtras || {},
   );
@@ -191,17 +202,54 @@ export default function HeroSection({
   const heroImage = banner?.image
     ? mediaUrl(banner.image)
     : "/images/hero-1.jpg";
-  const heroVideo = banner?.video ? mediaUrl(banner.video) : null;
+  const videoUrl = banner?.video ? mediaUrl(banner.video) : "";
+  const heroVideo = failedVideos.has(videoUrl) ? "" : videoUrl;
+  const next = banners.length > 1 ? banners[(bannerIndex + 1) % banners.length] : undefined;
+  const nextVideo = next?.video ? mediaUrl(next.video) : "";
+  const poster = heroVideo && !banner.image
+    ? getImageProps({ src: heroImage, alt: "", width: 640, height: 360 }).props.src
+    : heroImage;
 
-  // Video banner advances on its own "ended" event so it always plays in full
+  // The timer is only for images and failed videos. Healthy videos play in full.
   useEffect(() => {
     if (banners.length < 2 || heroVideo) return;
-    const timer = window.setInterval(
+    const timer = window.setTimeout(
       () => setBannerIndex((index) => (index + 1) % banners.length),
       7000,
     );
-    return () => window.clearInterval(timer);
-  }, [banners.length, heroVideo]);
+    return () => window.clearTimeout(timer);
+  }, [bannerIndex, banners.length, heroVideo]);
+
+  // A blocked autoplay or a stalled download must not freeze the carousel.
+  // Browsers can defer playback in background tabs, so count only visible time.
+  useEffect(() => {
+    if (!heroVideo) return;
+    const video = activeVideo.current;
+    if (!video) return;
+    // Browsers may have completed metadata loading while this element was
+    // hidden. Switching autoplay on later does not always start playback.
+    if (video.paused && !video.error) {
+      void video.play().catch(() => {
+        // Leave the poster visible. The startup timer handles blocked autoplay.
+      });
+    }
+    let timer: number | undefined;
+    const checkPlayback = () => {
+      window.clearTimeout(timer);
+      if (document.hidden) return;
+      timer = window.setTimeout(() => {
+        if (video.error || video.currentTime === 0) {
+          setFailedVideos((urls) => new Set(urls).add(heroVideo));
+        }
+      }, video.error ? 0 : 10000);
+    };
+    checkPlayback();
+    document.addEventListener("visibilitychange", checkPlayback);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", checkPlayback);
+    };
+  }, [heroVideo, bannerIndex]);
 
   const heroTitle = bannerStatus === "ready" ? (banner?.title || "Endless destinations. One easy search.") : "Find your next tour";
 
@@ -221,17 +269,21 @@ export default function HeroSection({
           <div className="absolute inset-0 overflow-hidden rounded-[20px] bg-[#0B1527] pointer-events-none">
             {bannerStatus !== "ready" ? null : heroVideo ? (
               <video
-                key={heroVideo}
+                ref={activeVideo}
+                key={banner.id}
                 src={heroVideo}
-                poster={heroImage}
+                poster={poster}
+                preload="auto"
                 autoPlay
                 loop={banners.length < 2}
-                onEnded={
-                  banners.length > 1
-                    ? () =>
-                        setBannerIndex((index) => (index + 1) % banners.length)
-                    : undefined
-                }
+                onError={() => setFailedVideos((urls) => new Set(urls).add(heroVideo))}
+                onPlaying={() => {
+                  if (canWarmNextVideo()) setPlayingId(banner.id);
+                }}
+                onEnded={() => {
+                  setPlayingId(null);
+                  setBannerIndex((index) => (index + 1) % banners.length);
+                }}
                 muted
                 playsInline
                 className="h-full w-full object-cover object-center"
@@ -246,6 +298,10 @@ export default function HeroSection({
                 alt={banner?.title || "Scenic mountain lake landscape"}
                 className="h-full w-full object-cover object-center scale-105 transition-transform duration-1000"
               />
+            )}
+            {/* Warm just the next clip after playback starts, never the entire carousel. */}
+            {heroVideo && playingId === banner.id && next && nextVideo && nextVideo !== heroVideo && !failedVideos.has(nextVideo) && (
+              <video key={next.id} src={nextVideo} preload="metadata" muted playsInline hidden aria-hidden="true" />
             )}
             <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-black/15 to-black/50" />
           </div>

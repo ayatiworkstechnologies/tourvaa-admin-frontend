@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, preconnect } from "react-dom";
 import Link from "next/link";
 import {
   LuArrowRight as ArrowRight,
@@ -265,6 +265,12 @@ function parseItineraryDetail(
     }
     return { title: null, body: p };
   });
+}
+
+// Only warm the player connection when the visitor approaches a video.
+// The iframe and its scripts still wait for the gallery to open.
+function prepareTourVideo() {
+  preconnect("https://www.youtube-nocookie.com");
 }
 
 // Fullscreen photo and YouTube gallery modal. The iframe is only mounted for
@@ -2041,6 +2047,8 @@ export default function TourDetailExperience({
             <button
               type="button"
               onClick={() => openLightbox(0)}
+              onPointerEnter={mosaicItems[0].kind === "youtube" ? prepareTourVideo : undefined}
+              onFocus={mosaicItems[0].kind === "youtube" ? prepareTourVideo : undefined}
               aria-label={`Open ${mosaicItems[0].kind === "youtube" ? "video" : "photo"}: ${mosaicItems[0].title || title}`}
               className="group relative md:col-span-2 h-full overflow-hidden rounded-2xl sm:rounded-3xl bg-slate-900 cursor-pointer shadow-sm text-left"
             >
@@ -2095,6 +2103,8 @@ export default function TourDetailExperience({
                           event.stopPropagation();
                           openLightbox(actualIndex);
                         }}
+                        onPointerEnter={prepareTourVideo}
+                        onFocus={prepareTourVideo}
                         aria-label={`Play ${item.title || "tour video"}`}
                         className="absolute inset-0 z-10 flex items-center justify-center bg-black/25 text-white transition hover:bg-black/40 focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white"
                       >

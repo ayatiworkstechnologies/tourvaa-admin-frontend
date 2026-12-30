@@ -1,5 +1,5 @@
-import { act, render, screen } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import HeroSection from "@/components/public/home/HeroSection";
 import { fetchHomepageBanners, type CmsBanner } from "@/lib/api/publicClient";
 
@@ -9,6 +9,12 @@ vi.mock("@/lib/api/publicClient", () => ({
 vi.mock("@/components/public/home/useSectionCopy", () => ({ list: () => [], useSectionCopy: () => ({}) }));
 vi.mock("@/components/public/home/sectionVisibility", () => ({ useSectionVisibility: () => () => true }));
 vi.mock("@/components/public/HeroFilterBar", () => ({ default: () => <button>Search tours</button> }));
+
+beforeEach(() => {
+  vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+});
+
+afterEach(() => vi.restoreAllMocks());
 
 const banner: CmsBanner = {
   id: 1, title: "CMS Hero", subtitle: "CMS subtitle", image: "/storage/hero.jpg", video: null,
@@ -38,4 +44,73 @@ it("keeps search available after an API failure", async () => {
   await act(async () => { render(<HeroSection />); });
   expect(screen.getByRole("button", { name: "Search tours" })).toBeEnabled();
   expect(screen.queryByText("Endless destinations. One easy search.")).not.toBeInTheDocument();
+});
+
+
+const clips = [1, 2, 3].map(id => ({
+  ...banner, id, title: `Clip ${id}`, image: null, video: `/storage/${id}.mp4`,
+}));
+
+it("starts the first public clip without refetching and warms only the next one after playback", () => {
+  vi.mocked(fetchHomepageBanners).mockClear();
+  const { container } = render(<HeroSection initialBanners={clips} />);
+  expect(fetchHomepageBanners).not.toHaveBeenCalled();
+  const first = container.querySelector("video")!;
+  expect(first).toHaveAttribute("preload", "auto");
+  expect(first).toHaveAttribute("src", clips[0].video);
+  expect(first.poster).toContain("hero-1.jpg");
+  expect(container.querySelectorAll("video")).toHaveLength(1);
+  fireEvent.playing(first);
+  const next = container.querySelector("video[hidden]")!;
+  expect(next).toHaveAttribute("src", clips[1].video);
+  expect(next).toHaveAttribute("preload", "metadata");
+  expect(container.querySelectorAll("video")).toHaveLength(2);
+  const play = vi.mocked(HTMLMediaElement.prototype.play);
+  play.mockClear();
+  fireEvent.ended(first);
+  expect(play.mock.contexts).toEqual([next]);
+  expect(container.querySelector("video:not([hidden])")).toBe(next);
+  expect(next).toHaveAttribute("autoplay");
+});
+
+it("falls back to an image after a video error and advances without retrying a broken clip", () => {
+  vi.useFakeTimers();
+  try {
+    const { container } = render(<HeroSection initialBanners={clips} />);
+    fireEvent.error(container.querySelector("video")!);
+    expect(screen.getByRole("img", { name: "Clip 1" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Search tours" })).toBeEnabled();
+    act(() => vi.advanceTimersByTime(7000));
+    expect(container.querySelector("video")).toHaveAttribute("src", clips[1].video);
+    fireEvent.ended(container.querySelector("video")!);
+    fireEvent.ended(container.querySelector("video")!);
+    expect(container.querySelector("video")).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("respects data saver and avoids a second video request", () => {
+  Object.defineProperty(navigator, "connection", { configurable: true, value: { saveData: true } });
+  try {
+    const { container } = render(<HeroSection initialBanners={clips} />);
+    fireEvent.playing(container.querySelector("video")!);
+    expect(container.querySelectorAll("video")).toHaveLength(1);
+  } finally {
+    Reflect.deleteProperty(navigator, "connection");
+  }
+});
+
+it("recovers when an autoplay request never starts", () => {
+  vi.useFakeTimers();
+  try {
+    const { container } = render(<HeroSection initialBanners={clips} />);
+    act(() => vi.advanceTimersByTime(10000));
+    expect(container.querySelector("video")).toBeNull();
+    expect(screen.getByRole("img", { name: "Clip 1" })).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(7000));
+    expect(container.querySelector("video")).toHaveAttribute("src", clips[1].video);
+  } finally {
+    vi.useRealTimers();
+  }
 });
