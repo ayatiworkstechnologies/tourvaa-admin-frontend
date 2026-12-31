@@ -659,8 +659,8 @@ function RatingGuide({
   steps: string[];
   multi?: boolean;
 }) {
-  const isPace = title.toLowerCase().includes("pace") || steps.length === 3;
-  const stylesList = isPace ? PACE_STEP_STYLES : PHYSICAL_STEP_STYLES;
+  const isPace = title.toLowerCase().includes("pace");
+  const stylesList = isPace ? PACE_STEP_STYLES : PHYSICAL_STEP_STYLES.slice(1);
 
   const normalizedValue = value
     .replace(/modreate/gi, "moderate")
@@ -677,28 +677,9 @@ function RatingGuide({
     const exact = steps.findIndex((s) => s.toLowerCase() === token);
     if (exact !== -1) return exact;
 
-    if (["hard", "serious", "strenuous", "challenging", "difficult"].includes(token)) {
-      const idx = steps.findIndex((s) => s.toLowerCase() === "serious");
-      if (idx !== -1) return idx;
-    }
-    if (["moderate", "medium", "balanced"].includes(token)) {
-      const target = isPace ? "medium" : "moderate";
-      const idx = steps.findIndex((s) => s.toLowerCase() === target);
-      if (idx !== -1) return idx;
-    }
-    if (["relaxed", "relaxing"].includes(token)) {
-      const idx = steps.findIndex((s) => s.toLowerCase() === "relaxed");
-      if (idx !== -1) return idx;
-    }
-    if (["easy", "light"].includes(token)) {
-      const idx = steps.findIndex((s) => s.toLowerCase() === "easy");
-      if (idx !== -1) return idx;
-      if (isPace) return 0;
-    }
-    if (["fast", "fast-paced", "active", "speedy"].includes(token)) {
-      const idx = steps.findIndex((s) => s.toLowerCase() === "fast");
-      if (idx !== -1) return idx;
-    }
+    if (["hard", "serious", "strenuous", "difficult", "fast", "active", "speedy"].includes(token)) return 2;
+    if (["moderate", "medium", "balanced"].includes(token)) return 1;
+    if (["relaxed", "relaxing", "easy", "light"].includes(token)) return 0;
     return -1;
   };
 
@@ -725,9 +706,7 @@ function RatingGuide({
   // Earlier records could contain prose such as “Moderate, with temple
   // visits and road travel”. Tour Style is an at-a-glance rating, so show the
   // selected pace level only rather than repeating descriptive filler.
-  const displayLabel = isPace
-    ? (["Relaxed", "Moderate", "Fast"][currentStepIndex] || "Moderate")
-    : (steps[currentStepIndex] || normalizedValue);
+  const displayLabel = steps[currentStepIndex] || normalizedValue;
 
   return (
     <div className="animate-rating-guide-in rounded-[22px] border border-[#C9DAEE] bg-gradient-to-b from-white via-slate-50/30 to-slate-50/70 p-4 shadow-[0_8px_20px_-18px_rgba(15,42,82,0.45)] transition-colors sm:p-5 motion-reduce:animate-none">
@@ -873,9 +852,9 @@ export default function TourDetailExperience({
   const tourPace = tour.overview?.tour_pace?.trim() || "";
   const physicalRating = tour.overview?.physical_rating?.trim() || "";
   const groupSizeLabel = tour.min_booking_size && tour.max_group_size
-    ? `${tour.min_booking_size}–${tour.max_group_size} per vehicle`
+    ? `Min ${tour.min_booking_size} – Max ${tour.max_group_size}`
     : tour.max_group_size
-      ? `Up to ${tour.max_group_size} per vehicle`
+      ? `Max ${tour.max_group_size}`
       : tour.overview?.group_size?.trim() || "";
   const vehicleStyle = tour.overview?.vehicle_style?.trim() || "";
   const guideStyleLabels: Record<string, string> = {
@@ -889,9 +868,6 @@ export default function TourDetailExperience({
     .trim();
   const overviewHasSupportingDetails = Boolean(
     tour.overview?.why_choose_this_tour ||
-      tour.overview?.ideal_for ||
-      tour.overview?.transportation_summary ||
-      tour.overview?.accommodation_summary ||
       tour.map_image ||
       tour.tour_video_url,
   );
@@ -943,7 +919,7 @@ export default function TourDetailExperience({
     // Itineraries images
     if (tour.itineraries && tour.itineraries.length > 0) {
       tour.itineraries.forEach((it) => {
-        addPhoto(it.image, it.title, it.short_description);
+        addPhoto(it.image, it.title);
         if (it.images && it.images.length > 0) {
           it.images.forEach((img) => addPhoto(img, it.title));
         }
@@ -1381,7 +1357,6 @@ export default function TourDetailExperience({
   });
   const { customerPriceAfterDiscounts, comparisonTotal: summaryTotalBeforeDiscounts, savings: totalDiscountAmount } = priceSummary;
 
-  const displayedPerPersonPrice = Math.round(totalAmount / Math.max(1, travellerCount));
 
   // Supplier-discount saving on the selected tier: that tier's own pre-discount
   // total minus what is charged. Group-size saving is separate: how much less
@@ -2310,48 +2285,6 @@ export default function TourDetailExperience({
                 </div>
               )}
 
-              {(!overviewCanCollapse || overviewExpanded) && tour.overview?.ideal_for && (
-                <div className="mt-3 flex items-start gap-2">
-                  <Users size={15} className="mt-0.5 shrink-0 text-emerald-600" />
-                  <p className="text-[15px] sm:text-base leading-relaxed text-black">
-                    <span className="font-bold text-black">Ideal for: </span>
-                    {tour.overview.ideal_for}
-                  </p>
-                </div>
-              )}
-
-              {(!overviewCanCollapse || overviewExpanded) && (tour.overview?.transportation_summary ||
-                tour.overview?.accommodation_summary) && (
-                <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-slate-100 pt-4">
-                  {tour.overview?.transportation_summary && (
-                    <div className="flex items-start gap-2">
-                      <Bus size={15} className="mt-0.5 shrink-0 text-violet-600" />
-                      <div>
-                        <p className="text-xs font-bold text-black uppercase tracking-wider">
-                          Transportation
-                        </p>
-                        <p className="text-sm leading-relaxed text-black mt-0.5 font-normal">
-                          {tour.overview.transportation_summary}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                  {tour.overview?.accommodation_summary && (
-                    <div className="flex items-start gap-2">
-                      <Hotel size={15} className="mt-0.5 shrink-0 text-amber-600" />
-                      <div>
-                        <p className="text-xs font-bold text-black uppercase tracking-wider">
-                          Accommodation
-                        </p>
-                        <p className="text-sm leading-relaxed text-black mt-0.5 font-normal">
-                          {tour.overview.accommodation_summary}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
               {/* Download Brochure & Map links */}
               {(!overviewCanCollapse || overviewExpanded) && (tour.map_image || tour.tour_video_url) && (
                 <div className="mt-5 flex flex-wrap gap-2.5 pt-4 border-t border-slate-100">
@@ -2384,7 +2317,7 @@ export default function TourDetailExperience({
             </div>
 
             {/* ── TRAVEL ESSENTIALS / KEY FACTS (Moved directly after Tour Overview) ── */}
-            {(groupSizeLabel || vehicleStyle || guideStyle || tour.overview?.tour_type || tourPace || physicalRating || tour.tour_language) && (
+            {(tour.overview?.ideal_for || groupSizeLabel || vehicleStyle || guideStyle || tour.overview?.tour_type || tourPace || physicalRating || tour.tour_language) && (
               <section id="tour-style" className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-6 sm:p-8 shadow-[0_20px_55px_-30px_rgba(15,36,57,0.12)]">
                 {/* Section Header */}
                 <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-6">
@@ -2403,9 +2336,6 @@ export default function TourDetailExperience({
                           </span>
                         )}
                       </div>
-                      <p className="mt-0.5 text-xs text-slate-500 font-medium">
-                        Everything you need to know about pace, vehicle standards, and physical ratings
-                      </p>
                     </div>
                   </div>
                   <Link
@@ -2419,31 +2349,27 @@ export default function TourDetailExperience({
 
                 {/* Modern Fact Cards Grid */}
                 <div className="mt-6 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+                  {tour.overview?.ideal_for && (
+                    <StyleFact icon={<Users size={19} />} label="Ideal For" value={tour.overview.ideal_for} />
+                  )}
                   {groupSizeLabel && (
                     <StyleFact
                       icon={<Users size={19} />}
-                      label="Group & vehicle capacity"
+                      label="Group Size"
                       value={groupSizeLabel}
                     />
                   )}
                   {vehicleStyle && (
                     <StyleFact
                       icon={<Car size={19} />}
-                      label="Transport / vehicle"
+                      label="Vehicle"
                       value={vehicleStyle}
-                    />
-                  )}
-                  {tourPace && (
-                    <StyleFact
-                      icon={<Gauge size={19} />}
-                      label="Travel style"
-                      value={tourPace}
                     />
                   )}
                   {(guideStyle || tour.tour_language) && (
                     <StyleFact
                       icon={<User size={19} />}
-                      label="Guiding style"
+                      label="Guide Style"
                       value={guideStyle || `Guided in ${tour.tour_language}`}
                     />
                   )}
@@ -2452,8 +2378,8 @@ export default function TourDetailExperience({
                 {/* Rating Guides Grid */}
                 {(tourPace || physicalRating) && (
                   <div className="mt-5 grid gap-4.5 sm:grid-cols-2">
-                    {tourPace && <RatingGuide title="Tour pace" value={tourPace} steps={["Relaxed", "Medium", "Fast"]} />}
-                    {physicalRating && <RatingGuide title="Physical rating" value={physicalRating} steps={["Relaxed", "Easy", "Moderate", "Serious"]} multi />}
+                    {tourPace && <RatingGuide title="Tour pace" value={tourPace} steps={["Leisurely", "Balanced", "Fast-Paced"]} />}
+                    {physicalRating && <RatingGuide title="Physical rating" value={physicalRating} steps={["Easy", "Moderate", "Challenging"]} multi />}
                   </div>
                 )}
 
@@ -2461,9 +2387,8 @@ export default function TourDetailExperience({
             )}
 
             {(durationLabel ||
-              tour.max_group_size ||
-              tour.min_booking_size ||
-              tour.overview?.group_size ||
+              tour.overview?.accommodation_summary ||
+              tour.overview?.transportation_summary ||
               startLocation ||
               finishLocation ||
               tour.overview?.meal_summary ||
@@ -2479,7 +2404,6 @@ export default function TourDetailExperience({
                     <h3 className="text-xl sm:text-2xl font-bold text-pub-primary">
                       Travel Essentials
                     </h3>
-                    <span className="text-xs text-slate-500">Practical details for planning your trip</span>
                   </div>
                 </div>
 
@@ -2500,28 +2424,6 @@ export default function TourDetailExperience({
                     </div>
                   )}
 
-                  {false && (tour.max_group_size ||
-                    tour.min_booking_size ||
-                    tour.overview?.group_size) && (
-                    <div className="group flex items-center gap-3 border-b border-slate-100 py-3.5 transition-colors hover:bg-slate-50/70">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-                        <Users size={18} />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-400 truncate">
-                          Group Size
-                        </p>
-                        <p className="mt-0.5 text-xs sm:text-sm font-extrabold text-slate-900 truncate">
-                          {tour.min_booking_size && tour.max_group_size
-                            ? `${tour.min_booking_size}–${tour.max_group_size} Guests`
-                            : tour.max_group_size
-                              ? `Up to ${tour.max_group_size} Guests`
-                              : tour.overview?.group_size}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
                   {(startLocation || finishLocation) && (
                     <div className="group flex items-center gap-3 border-b border-slate-100 py-3.5 transition-colors hover:bg-slate-50/70">
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
@@ -2533,25 +2435,6 @@ export default function TourDetailExperience({
                         </p>
                         <p className="mt-0.5 text-xs sm:text-sm font-extrabold text-slate-900 truncate">
                           {routeSummary}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  {(tour.overview?.meal_summary ||
-                    (tour.itineraries &&
-                      tour.itineraries.some((it) => it.meals))) && (
-                    <div className="group flex items-center gap-3 border-b border-slate-100 py-3.5 transition-colors hover:bg-slate-50/70">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
-                        <Utensils size={18} />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-400 truncate">
-                          Meals
-                        </p>
-                        <p className="mt-0.5 text-xs sm:text-sm font-extrabold text-slate-900 truncate">
-                          {tour.overview?.meal_summary ||
-                            `${(tour.itineraries ?? []).filter((it) => it.meals).length} of ${(tour.itineraries ?? []).length} days include meals`}
                         </p>
                       </div>
                     </div>
@@ -2587,6 +2470,31 @@ export default function TourDetailExperience({
                         </p>
                       </div>
                     </div>
+                  )}
+                  {(tour.overview?.meal_summary ||
+                    (tour.itineraries &&
+                      tour.itineraries.some((it) => it.meals))) && (
+                    <div className="group flex items-center gap-3 border-b border-slate-100 py-3.5 transition-colors hover:bg-slate-50/70">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
+                        <Utensils size={18} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-400 truncate">
+                          Meals
+                        </p>
+                        <p className="mt-0.5 text-xs sm:text-sm font-extrabold text-slate-900 truncate">
+                          {tour.overview?.meal_summary ||
+                            `${(tour.itineraries ?? []).filter((it) => it.meals).length} of ${(tour.itineraries ?? []).length} days include meals`}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {tour.overview?.accommodation_summary && (
+                    <StyleFact icon={<Hotel size={19} />} label="Accommodation" value={tour.overview.accommodation_summary} />
+                  )}
+                  {tour.overview?.transportation_summary && (
+                    <StyleFact icon={<Bus size={19} />} label="Transportation" value={tour.overview.transportation_summary} />
                   )}
                 </div>
               </div>
@@ -2922,7 +2830,6 @@ export default function TourDetailExperience({
                                       day.photos.map((url) => ({
                                         url,
                                         title: day.title,
-                                        caption: day.summary || undefined,
                                       })),
                                     )}
                                     className="relative h-24 sm:h-32 overflow-hidden rounded-xl bg-slate-100 cursor-pointer group shadow-2xs"
@@ -3810,11 +3717,6 @@ export default function TourDetailExperience({
                         </span>
                       )}
                     </div>
-                    {/* <p className="text-xs text-slate-500 font-normal">
-                      {totalAmount > 0
-                        ? `${format(displayedPerPersonPrice, pricingCurrency)} per traveller`
-                        : "Select date & travellers"}
-                    </p> */}
                   </div>
                   <strong className="text-2xl font-black text-slate-950">
                     {totalAmount > 0 ? format(totalAmount, pricingCurrency) : "-"}

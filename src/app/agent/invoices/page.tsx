@@ -18,6 +18,12 @@ type Invoice = {
   booking_code?: string;
   total_amount?: string | number;
   amount_due?: string | number;
+  adult_count?: number;
+  child_count?: number;
+  agent_commission?: string;
+  agent_rate?: string | null;
+  commission_estimate?: boolean;
+  total_payable?: string;
   currency?: string;
   status?: string;
   created_at?: string;
@@ -107,7 +113,18 @@ export default function AgentInvoicesPage() {
     { key: "booking", header: "Booking", className: "hidden text-dash-muted sm:table-cell", render: (inv) => inv.booking_id ? <Link href={`/agent/bookings/${inv.booking_id}`} className="font-bold text-dash-brand hover:underline">{inv.booking_code ?? `Booking #${inv.booking_id}`}</Link> : "-" },
     { key: "customer", header: "Customer", className: "hidden text-dash-muted md:table-cell", render: (inv) => inv.customer_name ?? (inv.customer_id ? `Customer #${inv.customer_id}` : "-") },
     { key: "date", header: "Date", className: "hidden text-dash-muted lg:table-cell", render: (inv) => dateText(inv.created_at) },
+    { key: "passengers", header: "Passengers", render: (inv) => inv.adult_count == null ? "-" : (
+      <div>{inv.adult_count + (inv.child_count ?? 0)} total
+        <div className="whitespace-nowrap text-xs text-dash-muted">Adults {inv.adult_count} / Children {inv.child_count ?? 0}</div>
+      </div>
+    ) },
     { key: "amount", header: "Amount", className: "text-right font-bold text-dash-text", render: (inv) => money(inv.total_amount, inv.currency) },
+    { key: "commission", header: "Commission", className: "text-right", render: (inv) => (
+      <div>{money(inv.agent_commission, inv.currency)}
+        <div className="text-xs text-dash-muted">{inv.commission_estimate && "Estimated "}{inv.agent_rate != null && `${inv.agent_rate}%`}</div>
+      </div>
+    ) },
+    { key: "payable", header: "Total payable", className: "text-right font-bold text-dash-text", render: (inv) => money(inv.total_payable, inv.currency) },
     { key: "status", header: "Status", render: (inv) => <Pill status={inv.status}>{inv.status ?? "pending"}</Pill> },
   ];
 

@@ -39,7 +39,7 @@ import TourCalendarTab from "@/components/tours/TourCalendarTab";
 import TourExtensionsTab from "@/components/tours/TourExtensionsTab";
 import TourDiscountsTab from "@/components/tours/TourDiscountsTab";
 import TourSimilarTab from "@/components/tours/TourSimilarTab";
-import { saveOverview, updateTourGroupSize } from "@/lib/api/services/tourDetailService";
+import { saveOverview } from "@/lib/api/services/tourDetailService";
 
 type Tour = {
   [key: string]: unknown;
@@ -150,7 +150,7 @@ export default function TourWizard({ tourId, role }: { tourId?: string; role: "a
   // "Save & Next" bookkeeping (see saveCurrentStep): forms still to report saved, and whether to advance.
   const [pendingSaves, setPendingSaves] = useState(0);
   const [advanceAfterSave, setAdvanceAfterSave] = useState(false);
-  const [createStyleDraft, setCreateStyleDraft] = useState<TourStyleDraft | null>(null);
+  const [styleDraft, setStyleDraft] = useState<TourStyleDraft | null>(null);
 
   const moveToStep = useCallback((index: number) => {
     setActiveIndex(index);
@@ -212,6 +212,7 @@ export default function TourWizard({ tourId, role }: { tourId?: string; role: "a
     for (const id of stepFormIds) (document.getElementById(id) as HTMLFormElement | null)?.requestSubmit();
   }, [stepFormIds]);
 
+  const [overviewTarget, setOverviewTarget] = useState<HTMLDivElement | null>(null);
   const [tour, setTour] = useState<Tour | null>(null);
   const [loadingTour, setLoadingTour] = useState(Boolean(tourId));
   const [fetchError, setFetchError] = useState("");
@@ -306,22 +307,14 @@ export default function TourWizard({ tourId, role }: { tourId?: string; role: "a
   }, [fetchTour, refreshCompletion]);
 
   const saveCreateStyleDraft = useCallback(async (createdTourId: number) => {
-    if (!createStyleDraft) return;
+    if (!styleDraft) return;
 
     const writes: Promise<unknown>[] = [];
-    if (createStyleDraft.hasStyleChanges) {
-      writes.push(saveOverview(createdTourId, createStyleDraft.overview));
-    }
-    if (createStyleDraft.hasGroupSizeChanges) {
-      const min = Number(createStyleDraft.minGroupSize);
-      const max = Number(createStyleDraft.maxGroupSize);
-      if (!Number.isInteger(min) || !Number.isInteger(max) || min < 1 || max < min) {
-        throw new Error("Enter a valid group size: minimum must be at least 1 and cannot exceed maximum.");
-      }
-      writes.push(updateTourGroupSize(createdTourId, min, max));
+    if (styleDraft.hasStyleChanges) {
+      writes.push(saveOverview(createdTourId, styleDraft.overview));
     }
     await Promise.all(writes);
-  }, [createStyleDraft]);
+  }, [styleDraft]);
 
   useEffect(() => {
     if (advanceAfterSave && pendingSaves === 0) {
@@ -351,7 +344,7 @@ export default function TourWizard({ tourId, role }: { tourId?: string; role: "a
                 embedded
                 role={role}
                 sections={["basic-core"]}
-                formId="wizard-form-create"
+                formId="wizard-form-create" styleGroup={styleDraft}
                 onSaved={async (saved) => {
                   const id = (saved as { id?: number } | undefined)?.id;
                   if (id) {
@@ -366,7 +359,7 @@ export default function TourWizard({ tourId, role }: { tourId?: string; role: "a
               />
               <TourStyleGuideSection
                 minBookingSize={1}
-                onDraftChange={setCreateStyleDraft}
+                onDraftChange={setStyleDraft}
               />
             </TourWorkspaceContent>
             <WizardStickyActionBar
@@ -558,13 +551,14 @@ export default function TourWizard({ tourId, role }: { tourId?: string; role: "a
                   embedded
                   role={role}
                   sections={["basic-core"]}
-                  formId="wizard-form-basic"
+                  formId="wizard-form-basic" styleGroup={styleDraft}
                   initialData={tour ?? undefined}
                   onSaved={afterFormSaved}
                   onGoToPricing={() => void selectStep(wizardSteps.findIndex((s) => s.id === "pricing"))}
                 />
                 <TourStyleGuideSection
                   tourId={tourId}
+                  onDraftChange={setStyleDraft}
                   minBookingSize={tour?.min_booking_size}
                   maxGroupSize={tour?.max_group_size}
                   tourLanguage={tour?.tour_language}
@@ -574,8 +568,8 @@ export default function TourWizard({ tourId, role }: { tourId?: string; role: "a
             )}
             {activeKey === "location" && (
               <div className="space-y-6">
-                <TourFormPage tourId={tourId} embedded role={role} sections={["location"]} formId="wizard-form-location" initialData={tour ?? undefined} onSaved={afterFormSaved} />
-                <TourOverviewTab tourId={tourId} embedded onSaved={afterFormSaved} />
+                <TourFormPage tourId={tourId} embedded role={role} sections={["location"]} formId="wizard-form-location" overviewTarget={setOverviewTarget} initialData={tour ?? undefined} onSaved={afterFormSaved} />
+                <TourOverviewTab tourId={tourId} overviewTarget={overviewTarget} basic={tour} embedded onSaved={afterFormSaved} />
                 <TourHighlightsTab tourId={tourId} />
               </div>
             )}

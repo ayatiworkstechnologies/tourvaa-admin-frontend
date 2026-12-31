@@ -34,7 +34,7 @@ const searchableSelect = read("src/components/ui/SearchableSelect.tsx");
 check("destination page reads its CMS guide during server rendering", page.includes("fetchCountryDestinationInfoForServer(slug)"));
 check("server guide fetch bypasses relative browser API routing", serverData.includes("API_PROXY_TARGET") && serverData.includes("cache: \"no-store\""));
 check("missing destination guides return not found instead of demo content", serverData.includes("Promise<CountryDestinationInfo | null>") && serverData.includes("return null"));
-check("guide-less countries with published tours fall back to their live catalogue", serverData.includes("hasPublicToursForDestinationForServer") && serverData.includes('/api/public/tours') && page.includes("await hasPublicToursForDestinationForServer(slug)") && page.includes("redirect(`/tours/${encodeURIComponent(slug.toLowerCase())}`)"));
+check("missing CMS guides stay on the destination page", page.includes("CURATED_COUNTRY_INFOS[key]") && page.includes("await hasPublicToursForDestinationForServer(slug)") && page.includes("notFound()") && !page.includes("redirect("));
 check("destination directory is sourced from published guide records", listing.includes("fetchPublicDestinationGuides()") && publicClient.includes('publicApi.get("/destination-guides")'));
 check("tour count never falls back to a fake count", pageContent.includes("tourCount={tourCount}") && hero.includes("tourCount = 0") && !pageContent.includes("|| 24"));
 check("destination hero always has a return link and image fallback", hero.includes('href="/destinations"') && hero.includes("Back to destinations") && hero.includes('"/images/tour-card-fallback.jpg"') && hero.includes("onError"));

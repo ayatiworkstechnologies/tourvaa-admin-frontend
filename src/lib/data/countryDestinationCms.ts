@@ -1,4 +1,5 @@
 import "server-only";
+import type { CmsCountryPage, PublicTour } from "../api/publicClient";
 
 import type { CountryDestinationInfo } from "../types/countryDestination";
 
@@ -9,7 +10,7 @@ function countrySlug(value: string) {
 }
 
 type PublicCountryResponse = {
-  items?: Array<{ country_name?: string }>;
+  items?: Array<{ slug?: string; country_name?: string }>;
 };
 
 // These destination URLs were published by the public site before every
@@ -42,7 +43,7 @@ export async function isPublicDestinationCountryForServer(slugOrName: string): P
 
     const payload = await response.json() as PublicCountryResponse;
     return Array.isArray(payload.items) && payload.items.some(
-      (country) => countrySlug(country.country_name || "") === normalizedSlug,
+      (country) => countrySlug(country.slug || "") === normalizedSlug || countrySlug(country.country_name || "") === normalizedSlug,
     );
   } catch {
     return false;
@@ -97,4 +98,27 @@ export async function fetchCountryDestinationInfoForServer(slugOrName: string): 
   } catch {
     return null;
   }
+}
+
+export async function getCountryIntroduction(slug: string): Promise<CmsCountryPage | null> {
+  // This endpoint only returns active pages, and omits the admin visibility flag.
+  const key = countrySlug(slug);
+  if (!key) return null;
+  try {
+    const response = await fetch(`${API_BASE}/api/public/country-pages/${encodeURIComponent(key)}`, { cache: "no-store" });
+    if (!response.ok) return null;
+    const { data } = await response.json();
+    return data?.country_name && data.is_active !== false ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function getGuideTours(country: string): Promise<{ items: PublicTour[]; total: number }> {
+  const url = new URL(`${API_BASE}/api/public/tours`);
+  url.searchParams.set("country", country);
+  url.searchParams.set("limit", "12");
+  const response = await fetch(url, { cache: "no-store" });
+  if (!response.ok) return { items: [], total: 0 };
+  return response.json();
 }

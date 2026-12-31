@@ -37,7 +37,7 @@ export default function TourStyleGuideSection({ tourId, minBookingSize, maxGroup
   maxGroupSize?: number | null;
   tourLanguage?: string | null;
   onSaved?: () => void;
-  onDraftChange?: (draft: TourStyleDraft) => void;
+  onDraftChange?: (draft: TourStyleDraft | null) => void;
 }) {
   const toast = useToast();
   const [draft, setDraft] = useState<TourStyleDraft>(() => ({
@@ -52,11 +52,9 @@ export default function TourStyleGuideSection({ tourId, minBookingSize, maxGroup
   const { overview, minGroupSize, maxGroupSize: maxGroupSizeInput } = draft;
 
   const updateDraft = (change: Partial<TourStyleDraft>) => {
-    setDraft((current) => {
-      const next = { ...current, ...change };
-      onDraftChange?.(next);
-      return next;
-    });
+    const next = { ...draft, ...change };
+    setDraft(next);
+    onDraftChange?.(next);
   };
 
   const load = useCallback(async () => {
@@ -79,7 +77,10 @@ export default function TourStyleGuideSection({ tourId, minBookingSize, maxGroup
     }
   }, [maxGroupSize, minBookingSize, tourId, toast]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    return () => onDraftChange?.(null);
+  }, [load, onDraftChange]);
 
   const save = async () => {
     if (!tourId) {
@@ -118,11 +119,18 @@ export default function TourStyleGuideSection({ tourId, minBookingSize, maxGroup
     <section className="rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50/70 to-white p-5 shadow-[0_1px_4px_rgba(0,0,0,0.04)]">
       <div>
         <div>
-          <h2 className="text-lg font-black text-dash-text">Tour Style &amp; Guide Style</h2>
-          <p className="mt-1 text-sm text-dash-subtle">Set the travel experience shown to travellers. Tour style and booking group size are configured separately.</p>
+          <h2 className="text-lg font-black text-dash-text">Tour Style</h2>
+          <p className="mt-1 text-sm text-dash-subtle">Group size sets the minimum and maximum travellers for a booking.</p>
         </div>
       </div>
       <div className="mt-4 grid gap-4 md:grid-cols-3">
+        <label className="rounded-xl border border-blue-100 bg-white p-4">
+          <span className="text-xs font-black uppercase tracking-wide text-dash-subtle">Ideal For</span>
+          <input value={overview.ideal_for ?? ""} disabled={loading}
+            onChange={event => updateDraft({ overview: { ...overview, ideal_for: event.target.value }, hasStyleChanges: true })}
+            placeholder="Couples, families, first-time visitors"
+            className="mt-2 w-full rounded-lg border border-dash-border p-2 text-sm" />
+        </label>
         <div className="rounded-xl border border-blue-100 bg-white p-4">
           <span className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-dash-subtle"><UserRound size={15} className="text-dash-brand" /> Group size</span>
           <div className="mt-2 grid grid-cols-2 gap-2">
@@ -136,11 +144,11 @@ export default function TourStyleGuideSection({ tourId, minBookingSize, maxGroup
         <label className="rounded-xl border border-blue-100 bg-white p-4">
           <span className="text-xs font-black uppercase tracking-wide text-dash-subtle">Tour type</span>
           <input value={overview.tour_type ?? ""} disabled={loading} onChange={(event) => updateDraft({ overview: { ...overview, tour_type: event.target.value }, hasStyleChanges: true })}
-            placeholder="e.g. Relaxed, Luxury, Adventure"
+            placeholder="e.g. Nature, Cultural"
             className="mt-2 w-full rounded-lg border border-dash-border bg-white px-3 py-2 text-sm font-semibold text-dash-text outline-none focus:border-dash-brand disabled:cursor-not-allowed disabled:opacity-60" />
         </label>
         <label className="rounded-xl border border-blue-100 bg-white p-4">
-          <span className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-dash-subtle"><Car size={15} className="text-dash-brand" /> Vehicle style</span>
+          <span className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-dash-subtle"><Car size={15} className="text-dash-brand" /> Vehicle</span>
           <input value={overview.vehicle_style ?? ""} disabled={loading} onChange={(event) => updateDraft({ overview: { ...overview, vehicle_style: event.target.value }, hasStyleChanges: true })}
             placeholder="e.g. Mini cab, Minivan, Coach"
             className="mt-2 w-full rounded-lg border border-dash-border bg-white px-3 py-2 text-sm font-semibold text-dash-text outline-none focus:border-dash-brand disabled:cursor-not-allowed disabled:opacity-60" />
@@ -160,9 +168,9 @@ export default function TourStyleGuideSection({ tourId, minBookingSize, maxGroup
           <select value={overview.tour_pace ?? ""} disabled={loading} onChange={(event) => updateDraft({ overview: { ...overview, tour_pace: event.target.value }, hasStyleChanges: true })}
             className="mt-2 w-full rounded-lg border border-dash-border bg-white px-3 py-2 text-sm font-semibold text-dash-text outline-none focus:border-dash-brand disabled:cursor-not-allowed disabled:opacity-60">
             <option value="">Select pace</option>
-            <option value="relaxed">Relaxed</option>
-            <option value="moderate">Moderate</option>
-            <option value="fast">Fast</option>
+            <option value="relaxed">Leisurely</option>
+            <option value="moderate">Balanced</option>
+            <option value="fast">Fast-Paced</option>
           </select>
         </label>
         <label className="rounded-xl border border-blue-100 bg-white p-4">
@@ -172,7 +180,7 @@ export default function TourStyleGuideSection({ tourId, minBookingSize, maxGroup
             <option value="">Select physical rating</option>
             <option value="easy">Easy</option>
             <option value="moderate">Moderate</option>
-            <option value="hard">Serious</option>
+            <option value="hard">Challenging</option>
           </select>
         </label>
       </div>

@@ -46,6 +46,8 @@ type Props = {
    * wizard's sticky "Save & Continue") can submit it via the HTML `form`
    * attribute without needing a ref or duplicating the save logic. */
   formId?: string;
+  styleGroup?: { minGroupSize: string; maxGroupSize: string; hasGroupSizeChanges: boolean } | null;
+  overviewTarget?: (node: HTMLDivElement | null) => void;
 };
 
 const ALL_SECTIONS: Section[] = ["basic-core", "settings", "location", "media", "seo"];
@@ -799,6 +801,8 @@ export default function TourFormPage({
   initialData,
   sections = ALL_SECTIONS,
   formId,
+  overviewTarget,
+  styleGroup,
 }: Props) {
   const toast = useToast();
   const { confirm, dialog } = useConfirm();
@@ -828,7 +832,10 @@ export default function TourFormPage({
       ? normalizeTourForm(initialData)
       : { currency: "USD", status: "draft", number_of_days: "1" },
   });
-  const form = useWatch({ control }) ?? {};
+  const watched = useWatch({ control }) ?? {};
+  const form = styleGroup?.hasGroupSizeChanges
+    ? { ...watched, min_booking_size: styleGroup.minGroupSize, max_group_size: styleGroup.maxGroupSize }
+    : watched;
   const errors = useMemo<Record<string, string>>(
     () => Object.fromEntries(
       Object.entries(formState.errors).map(([field, error]) => [field, error?.message ?? "This field is invalid."])
@@ -1238,6 +1245,14 @@ export default function TourFormPage({
   };
 
   const submit = async () => {
+    if (styleGroup?.hasGroupSizeChanges) {
+      const min = Number(styleGroup.minGroupSize);
+      const max = Number(styleGroup.maxGroupSize);
+      if (!Number.isInteger(min) || !Number.isInteger(max) || min < 1 || max < min) {
+        toast.error("Check the minimum and maximum group size in Tour Style.");
+        return;
+      }
+    }
     if (!validateForm(sections)) {
       return;
     }
@@ -1590,6 +1605,7 @@ export default function TourFormPage({
               placeholder="e.g. 0"
             />
 
+            {styleGroup === undefined && <>
             <FormDropdownField
               name="min_booking_size"
               label="Min booking size"
@@ -1625,6 +1641,7 @@ export default function TourFormPage({
               helpText="Maximum travellers allowed per departure."
             />
 
+            </>}
             <LanguageMultiSelect
               value={form.tour_language ?? "English"}
               onChange={(val) => {
@@ -2059,6 +2076,7 @@ export default function TourFormPage({
             })}
           </FormSection>
 
+          {overviewTarget && <div ref={overviewTarget} />}
           <FormSection
             role={role}
             icon={MapPinned}

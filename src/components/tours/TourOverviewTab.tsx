@@ -1,7 +1,8 @@
 "use client";
 
+import { createPortal } from "react-dom";
 import { useCallback, useEffect, useState } from "react";
-import { LuSave as Save, LuCalendar as Calendar, LuSparkles as Sparkles, LuCompass as Compass, LuBus as Bus, LuBed as Bed, LuUtensils as Utensils } from "react-icons/lu";
+import { LuSave as Save, LuCalendar as Calendar, LuCompass as Compass, LuBus as Bus, LuBed as Bed, LuUtensils as Utensils } from "react-icons/lu";
 import { getOverview, saveOverview, TourOverview } from "@/lib/api/services/tourDetailService";
 import { getApiErrorMessage } from "@/lib/utils/errorHandler";
 import { useToast } from "@/hooks/useToast";
@@ -19,7 +20,7 @@ const inputClass =
 
 /** `embedded`: rendered inside the tour editor, where the step's single Save
  * button submits this form (id `wizard-form-overview`), so its own button is hidden. */
-export default function TourOverviewTab({ tourId, embedded = false, onSaved }: { tourId: string; embedded?: boolean; onSaved?: () => void }) {
+export default function TourOverviewTab({ tourId, embedded = false, onSaved, overviewTarget, basic }: { overviewTarget?: HTMLDivElement | null; basic?: Record<string, unknown> | null; tourId: string; embedded?: boolean; onSaved?: () => void }) {
   const toast = useToast();
   const [form, setForm] = useState<TourOverview>(empty);
   const [loading, setLoading] = useState(true);
@@ -64,8 +65,25 @@ export default function TourOverviewTab({ tourId, embedded = false, onSaved }: {
 
   if (loading) return <Loader label="Loading overview..." />;
 
+  const whyChoose = (
+              <label className="block md:col-span-2">
+                <span className="mb-1.5 flex items-center justify-between gap-3 text-xs font-bold text-slate-800">
+                  <span>Why choose this tour</span>
+                  <span className="font-medium text-slate-400">Your strongest booking reason</span>
+                </span>
+                <textarea form="wizard-form-overview"
+                  value={(form.why_choose_this_tour as string) ?? ""}
+                  onChange={(e) => update("why_choose_this_tour", e.target.value)}
+                  placeholder="Private guided departures, thoughtfully chosen stays, and authentic local experiences."
+                  rows={3}
+                  className={`min-h-24 resize-y ${inputClass}`}
+                />
+              </label>
+  );
+
   return (
     <form id="wizard-form-overview" onSubmit={submit} className="space-y-6">
+      {overviewTarget ? createPortal(whyChoose, overviewTarget) : whyChoose}
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_12px_32px_-28px_rgba(15,23,42,.45)]">
         <header className="flex flex-col gap-3 border-b border-slate-200 bg-gradient-to-br from-white via-white to-emerald-50/45 px-5 py-5 sm:flex-row sm:items-start sm:justify-between sm:px-6">
           <div className="flex items-start gap-3">
@@ -73,9 +91,9 @@ export default function TourOverviewTab({ tourId, embedded = false, onSaved }: {
               <Compass size={19} />
             </span>
             <div>
-              <h2 className="text-lg font-extrabold tracking-tight text-slate-950">Trip Planning Details</h2>
+              <h2 className="text-lg font-extrabold tracking-tight text-slate-950">Travel Essentials</h2>
               <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600">
-                Help travellers quickly understand who this trip suits, when to go, and what the journey feels like.
+                Duration, route and age range come from Basic Information.
               </p>
             </div>
           </div>
@@ -84,12 +102,12 @@ export default function TourOverviewTab({ tourId, embedded = false, onSaved }: {
 
         <div className="space-y-7 px-5 py-6 sm:px-6">
           <section aria-labelledby="guest-fit-heading">
-            <div className="mb-4 flex items-baseline justify-between gap-4">
-              <div>
-                <h3 id="guest-fit-heading" className="text-sm font-extrabold text-slate-900">Guest fit</h3>
-                <p className="mt-0.5 text-xs text-slate-500">Set expectations before guests reach your itinerary and pricing.</p>
-              </div>
-            </div>
+            <h3 id="guest-fit-heading" className="mb-3 font-bold">Trip details</h3>
+            {basic && <dl className="mb-4 grid gap-3 sm:grid-cols-3">
+              <div><dt>Duration</dt><dd>{String(basic.number_of_days ?? 1)} day(s) {basic.number_of_hours ? `/ ${basic.number_of_hours} hours` : ""}</dd></div>
+              <div><dt>Start / Finish</dt><dd>{String(basic.start_location || "-")} / {String(basic.finish_location || basic.start_location || "-")}</dd></div>
+              <div><dt>Age range</dt><dd>{String(basic.suitable_age_range || "-")}</dd></div>
+            </dl>}
             <div className="grid gap-4 md:grid-cols-2">
               <label className="block">
                 <span className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-slate-800">
@@ -104,32 +122,7 @@ export default function TourOverviewTab({ tourId, embedded = false, onSaved }: {
                 <span className="mt-1.5 block text-xs leading-5 text-slate-500">Mention the weather, events, or sightings that make this period ideal.</span>
               </label>
 
-              <label className="block">
-                <span className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                  <Sparkles size={14} className="text-amber-500" /> Ideal for
-                </span>
-                <input
-                  value={(form.ideal_for as string) ?? ""}
-                  onChange={(e) => update("ideal_for", e.target.value)}
-                  placeholder="Couples, families, first-time visitors"
-                  className={inputClass}
-                />
-                <span className="mt-1.5 block text-xs leading-5 text-slate-500">Name the guests most likely to enjoy this itinerary.</span>
-              </label>
 
-              <label className="block md:col-span-2">
-                <span className="mb-1.5 flex items-center justify-between gap-3 text-xs font-bold text-slate-800">
-                  <span>Why choose this tour</span>
-                  <span className="font-medium text-slate-400">Your strongest booking reason</span>
-                </span>
-                <textarea
-                  value={(form.why_choose_this_tour as string) ?? ""}
-                  onChange={(e) => update("why_choose_this_tour", e.target.value)}
-                  placeholder="Private guided departures, thoughtfully chosen stays, and authentic local experiences."
-                  rows={3}
-                  className={`min-h-24 resize-y ${inputClass}`}
-                />
-              </label>
             </div>
           </section>
 

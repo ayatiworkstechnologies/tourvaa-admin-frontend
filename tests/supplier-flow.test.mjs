@@ -366,7 +366,10 @@ check(
   publicTourDetail.includes("const tourPace = tour.overview?.tour_pace?.trim() || \"\"") &&
     publicTourDetail.includes("(guideStyle || tour.tour_language) && (") &&
     publicTourDetail.includes('title="Tour pace" value={tourPace}') &&
-    publicTourDetail.includes('["Relaxed", "Moderate", "Fast"][currentStepIndex]') &&
+    publicTourDetail.includes('["Leisurely", "Balanced", "Fast-Paced"]') &&
+    publicTourDetail.includes('["Easy", "Moderate", "Challenging"]') &&
+    !publicTourDetail.includes('label="Travel style"') &&
+    !publicTourDetail.includes("addPhoto(it.image, it.title, it.short_description)") &&
     !publicTourDetail.includes("fallbackPool"),
 );
 const tourStyleGuide = read("src/components/tours/TourStyleGuideSection.tsx");

@@ -3,12 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   LuBuilding as Building,
-  LuCheck as Check,
   LuCircleCheck as CircleCheck,
   LuDownload as Download,
-  LuEye as Eye,
   LuFileText as FileText,
-  LuInfo as Info,
   LuPalette as Palette,
   LuRotateCcw as RotateCcw,
   LuSave as Save,
@@ -110,7 +107,7 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
     badgeColorClass: "bg-rose-50 text-rose-700 border-rose-200",
     description: "Payment request invoice issued after travel agent confirms booking reservation",
     noteText:
-      "Your booking has been reserved. Full payment of {{Currency}} {{Outstanding_Balance}} is due by {{Payment_Due_Date}}. Please ensure payment is received by the due date. Any consequences of late or non-payment are subject to the applicable Tourvaa terms and booking conditions.",
+      "Total payable is the booking price less agent commission, before any payments. The booking balance tracks payments separately. Payment is due by {{Payment_Due_Date}}. Any consequences of late or non-payment are subject to the applicable Tourvaa terms and booking conditions.",
     closingDisclaimer:
       "This invoice reflects the booking and payment information available at the issue date. Please retain it for your records.",
   },
@@ -191,6 +188,7 @@ type RealBooking = {
   discount_amount?: string | number;
   tax_amount?: string | number;
   tour_start_date?: string;
+  agent_commission_percentage?: string | number | null;
   adults_count?: number;
   children_count?: number;
   customer?: {
@@ -253,6 +251,7 @@ export default function InvoiceTemplatesPage() {
     addonsTotal: 180.0,
     discountTotal: 65.0,
     taxAmount: 156.5,
+    agentRate: 10,
     // Dynamic Recipient fields
     agentBusinessName: "Apex Voyages & Holidays Pty Ltd",
     agentContactName: "Sarah Jenkins",
@@ -324,8 +323,9 @@ export default function InvoiceTemplatesPage() {
       tourName: b.tour_name || prev.tourName,
       currency: b.currency || prev.currency,
       travelDate: b.tour_start_date || prev.travelDate,
-      adults: b.adults_count || prev.adults,
-      children: b.children_count || prev.children,
+      adults: b.adults_count ?? prev.adults,
+      children: b.children_count ?? 0,
+      agentRate: Number(b.agent_commission_percentage ?? 0),
       tourPrice: basePrice > 0 ? basePrice : prev.tourPrice,
       addonsTotal: addons,
       discountTotal: discount,
@@ -404,6 +404,7 @@ export default function InvoiceTemplatesPage() {
         addons_total: sampleData.addonsTotal.toString(),
         discount_total: sampleData.discountTotal.toString(),
         tax_amount: sampleData.taxAmount.toString(),
+        agent_rate: sampleData.agentRate.toString(),
         adult_count: sampleData.adults.toString(),
         child_count: sampleData.children.toString(),
         travel_date: sampleData.travelDate,
@@ -438,6 +439,8 @@ export default function InvoiceTemplatesPage() {
   const isDeposit = activeTemplate === "customer_deposit";
   const isFull = activeTemplate === "agent_full" || activeTemplate === "customer_full";
 
+  const bookingCents = Math.round(calculatedBookingTotal * 100);
+  const commissionCents = Math.round(bookingCents * Math.round(sampleData.agentRate * 100) / 10000);
   const displayPaid = isReserve
     ? 0
     : isDeposit
@@ -728,6 +731,12 @@ export default function InvoiceTemplatesPage() {
                           className="mt-0.5 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-800 outline-none focus:border-[#07566A]"
                         />
                       </label>
+                      {isReserve && <label className="block">
+                        <span className="text-[10px] font-bold text-slate-500 uppercase">Sample agent commission (%)</span>
+                        <input type="number" min="0" max="100" step="0.01" value={sampleData.agentRate}
+                          onChange={e => handleSampleChange("agentRate", Math.min(100, Math.max(0, Number(e.target.value))))}
+                          className="mt-0.5 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs" />
+                      </label>}
                     </div>
                   </div>
 
@@ -1271,7 +1280,7 @@ export default function InvoiceTemplatesPage() {
                           <th className="px-3 py-2">Booking Reference</th>
                           <th className="px-3 py-2">Tour</th>
                           <th className="px-3 py-2">Travel Date</th>
-                          <th className="px-3 py-2">Travellers</th>
+                          <th className="px-3 py-2">{isReserve ? "Passengers" : "Travellers"}</th>
                         </tr>
                       </thead>
                       <tbody className="bg-white text-slate-700">
@@ -1280,7 +1289,8 @@ export default function InvoiceTemplatesPage() {
                           <td className="px-3 py-2.5 font-medium">{sampleData.tourName}</td>
                           <td className="px-3 py-2.5 font-medium">{sampleData.travelDate}</td>
                           <td className="px-3 py-2.5 font-medium">
-                            {sampleData.adults} adults, {sampleData.children} children
+                            {isReserve ? <>Total: {sampleData.adults + sampleData.children}<br />Adults: {sampleData.adults}<br />Children: {sampleData.children}</> :
+                              <>{sampleData.adults} adults, {sampleData.children} children</>}
                           </td>
                         </tr>
                       </tbody>
@@ -1354,6 +1364,16 @@ export default function InvoiceTemplatesPage() {
                           </td>
                           <td className="px-3 py-2.5 text-right text-sm">{formatMoney(calculatedBookingTotal)}</td>
                         </tr>
+                        {isReserve && <>
+                          <tr>
+                            <td colSpan={2} className="px-3 py-2">Estimated agent commission ({sampleData.agentRate.toFixed(2)}%)</td>
+                            <td className="px-3 py-2 text-right">-{formatMoney(commissionCents / 100)}</td>
+                          </tr>
+                          <tr className="bg-[#EBF3F8] font-bold text-slate-900">
+                            <td colSpan={2} className="px-3 py-2.5">TOTAL PAYABLE AFTER COMMISSION</td>
+                            <td className="px-3 py-2.5 text-right">{formatMoney((bookingCents - commissionCents) / 100)}</td>
+                          </tr>
+                        </>}
                       </tbody>
                     </table>
                   </div>
@@ -1405,7 +1425,7 @@ export default function InvoiceTemplatesPage() {
                               <td className="px-3 py-2 text-right font-medium">{formatMoney(displayPaid)}</td>
                             </tr>
                             <tr className="font-bold text-red-600 bg-red-50/40">
-                              <td className="px-3 py-2">BALANCE DUE</td>
+                              <td className="px-3 py-2">{isReserve ? "BOOKING BALANCE BEFORE COMMISSION" : "BALANCE DUE"}</td>
                               <td className="px-3 py-2 text-right">{formatMoney(displayDue)}</td>
                             </tr>
                             {displayDue > 0 && currentTemplate.sampleDueDate && (

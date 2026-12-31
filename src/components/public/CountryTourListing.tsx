@@ -770,7 +770,7 @@ export default function CountryTourListing({ countrySlug }: { countrySlug?: stri
 
               {hasSpecificCountry && (
                 <div className="mt-4 pt-3 border-t border-white/15">
-                  <PrimaryCtaButton href={`/destinations/${slugifyTourSegment(destinationTitle)}`} size="sm">
+                  <PrimaryCtaButton href={`/destinations/${encodeURIComponent(countryPage?.country_slug || countrySlug || slugifyTourSegment(destinationTitle))}`} size="sm">
                     Read {destinationTitle} Travel Guide, Climate & Best Places
                   </PrimaryCtaButton>
                 </div>

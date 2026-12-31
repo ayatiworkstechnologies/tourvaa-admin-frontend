@@ -55,7 +55,7 @@ it("separates agent debt from commission due on completed tours", async () => {
   const table = within(await screen.findByRole("table"));
   expect(table.getAllByRole("columnheader").map(cell => cell.textContent)).toEqual([
     "ID", "Name & contact", "Status", "Bookings", "Booking value", "Paid by agent",
-    "Overdue", "Commission earned", "Commission overdue", "Action",
+    "Overdue", "Commission earned", "Outstanding payment", "Action",
   ]);
   expect(table.getAllByRole("cell").slice(3, 9).map(cell => cell.textContent)).toEqual([
     "3", "NZ$600.00", "NZ$150.00", "NZ$120.00", "NZ$15.00", "NZ$7.00",
@@ -125,17 +125,20 @@ it.each(["supplier", "agent", "affiliate", "customer"])("shows the manual %s pay
     const overview = within(screen.getAllByRole("table")[0]);
     expect(overview.getAllByRole("columnheader").map(el => el.textContent)).toEqual([
       "ID", "Name & contact", "Status", "Bookings", "Booking value", "Paid by customer",
-      "Overdue", "Commission earned", "Commission overdue", "Action",
+      "Overdue", "Commission earned", "Outstanding payment", "Action",
     ]);
   }
   const select = await screen.findByLabelText("Payment status for TVAA-1102-26");
   expect(select).toBeVisible();
   expect(select).toHaveValue("pending");
-  expect(within(select).getAllByRole("option").map(el => el.textContent)).toEqual(party === "supplier" ? ["Pending", "Paid", "Partially Paid", "Overdue"] : ["Pending", "Paid", "Overdue"]);
+  expect(within(select).getAllByRole("option").map(el => el.textContent)).toEqual(party === "agent" ? ["Pending", "Paid", "Paid Partially", "Overdue"] : party === "supplier" ? ["Pending", "Paid", "Partially Paid", "Overdue"] : ["Pending", "Paid", "Overdue"]);
   const table = within(screen.getAllByRole("table")[1]);
-  expect(table.getAllByRole("columnheader").map(el => el.textContent)).toEqual(party !== "supplier" ? [
+  expect(table.getAllByRole("columnheader").map(el => el.textContent)).toEqual(party === "agent" ? [
+    "Booking", "Tour", "Travel", "Status", "Payment", "Value", "Deposit amount", "Pending amount",
+    "Outstanding payment", "Tourvaa revenue", "Action",
+  ] : party !== "supplier" ? [
     "Booking", "Tour & customer", "Travel", "Status", "Payment", "Value", "Paid / pending",
-    party === "customer" ? "Overdue" : party === "agent" ? "Agent commission earned" : "Affiliate commission earned", "Tourvaa revenue", "Action",
+    ...(party === "customer" ? ["Overdue"] : ["Affiliate commission earned", "Outstanding payment"]), "Tourvaa revenue", "Action",
   ] : [
     "Booking", "Tour & customer", "Travel", "Status", "Value", "Paid / pending",
     "Supplier net earnings", "Deposit", "Supplier net payable", "Payment", "Tourvaa revenue", "Action",
@@ -161,11 +164,28 @@ it("filters by recorded supplier payment and sends the cumulative deposit in the
   fireEvent.change(filter, { target: { value: "paid" } });
   expect(screen.queryByText("TVAA-1102-26")).toBeNull();
   fireEvent.change(filter, { target: { value: "pending" } });
-  fireEvent.change(screen.getByLabelText("Deposit for TVAA-1102-26 (NZD)"), { target: { value: "10.50" } });
+  fireEvent.change(await screen.findByLabelText("Deposit for TVAA-1102-26 (NZD)"), { target: { value: "10.50" } });
   fireEvent.change(screen.getByLabelText("Payment status for TVAA-1102-26"), { target: { value: "partially_paid" } });
   fireEvent.change(screen.getByLabelText("Reference for TVAA-1102-26"), { target: { value: "DEP-1" } });
   fireEvent.click(screen.getByRole("button", { name: "Save record" }));
   await waitFor(() => expect(save).toHaveBeenCalledWith(3, "supplier", 1, {
     status: "partially_paid", reference: "DEP-1", deposit: "10.50", deposit_currency: "NZD",
+  }));
+});
+
+it("keeps agent booking and deposit references separate", async () => {
+  render(<Report />);
+  fireEvent.click(screen.getByRole("button", { name: /^Agent / }));
+  const generate = screen.getByRole("button", { name: "Generate report" });
+  await waitFor(() => expect(generate).toBeEnabled());
+  fireEvent.click(generate);
+  fireEvent.click(await screen.findByRole("button", { name: "View report" }));
+  fireEvent.change(await screen.findByLabelText("Deposit for TVAA-1102-26 (NZD)"), { target: { value: "10.50" } });
+  fireEvent.change(screen.getByLabelText("Payment status for TVAA-1102-26"), { target: { value: "partially_paid" } });
+  fireEvent.change(screen.getByLabelText("Reference for TVAA-1102-26"), { target: { value: "DEP-1" } });
+  fireEvent.change(screen.getByLabelText("Deposit reference for TVAA-1102-26"), { target: { value: "TX-02" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save record" }));
+  await waitFor(() => expect(save).toHaveBeenCalledWith(3, "agent", 7, {
+    status: "partially_paid", reference: "DEP-1", deposit_reference: "TX-02", deposit: "10.50", deposit_currency: "NZD",
   }));
 });
