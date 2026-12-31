@@ -188,6 +188,10 @@ type RealBooking = {
   discount_amount?: string | number;
   tax_amount?: string | number;
   tour_start_date?: string;
+  adult_unit_price?: string | null;
+  child_unit_price?: string | null;
+  no_of_adults?: number;
+  no_of_children?: number;
   agent_commission_percentage?: string | number | null;
   adults_count?: number;
   children_count?: number;
@@ -248,6 +252,9 @@ export default function InvoiceTemplatesPage() {
     leadTraveller: "David Miller",
     pickupLocation: "08:30 AM Hotel Lobby Pick-up",
     tourPrice: 1450.0,
+    adultPrice: 550 as number | null,
+    childPrice: 350 as number | null,
+    otherTourCharges: 0,
     addonsTotal: 180.0,
     discountTotal: 65.0,
     taxAmount: 156.5,
@@ -284,7 +291,7 @@ export default function InvoiceTemplatesPage() {
       }
 
       if (bookingsRes.status === "fulfilled") {
-        const bList: RealBooking[] = bookingsRes.value.data?.data || [];
+        const bList: RealBooking[] = bookingsRes.value.data?.items ?? bookingsRes.value.data?.data ?? [];
         setRealBookings(bList);
       }
     } catch {
@@ -306,11 +313,29 @@ export default function InvoiceTemplatesPage() {
     setSampleData((prev) => ({ ...prev, [key]: value }));
   };
 
-  const handleSelectRealBooking = (bookingIdStr: string) => {
+  const [loadingRates, setLoadingRates] = useState(false);
+  const handleSelectRealBooking = async (bookingIdStr: string) => {
     if (!bookingIdStr) return;
     const bId = parseInt(bookingIdStr, 10);
-    const b = realBookings.find((x) => x.id === bId);
-    if (!b) return;
+    const selected = realBookings.find((x) => x.id === bId);
+    if (!selected) return;
+    let b = selected;
+    if (activeTemplate === "agent_reserve") {
+      setLoadingRates(true);
+      try {
+        const response = await api.get(`/bookings/${bId}`);
+        b = { ...selected, ...response.data.data };
+      } catch {
+        setMessage({ type: "error", text: "Could not load passenger prices for this booking." });
+        return;
+      } finally {
+        setLoadingRates(false);
+      }
+    }
+    const adults = b.adults_count ?? b.no_of_adults ?? 0;
+    const children = b.children_count ?? b.no_of_children ?? 0;
+    const adultPrice = b.adult_unit_price == null ? null : Number(b.adult_unit_price);
+    const childPrice = b.child_unit_price == null ? null : Number(b.child_unit_price);
 
     const basePrice = typeof b.base_amount === "number" ? b.base_amount : parseFloat(String(b.base_amount || b.total_cost || 0));
     const addons = typeof b.optional_activity_amount === "number" ? b.optional_activity_amount : parseFloat(String(b.optional_activity_amount || 0));
@@ -323,8 +348,8 @@ export default function InvoiceTemplatesPage() {
       tourName: b.tour_name || prev.tourName,
       currency: b.currency || prev.currency,
       travelDate: b.tour_start_date || prev.travelDate,
-      adults: b.adults_count ?? prev.adults,
-      children: b.children_count ?? 0,
+      adults, children, adultPrice, childPrice,
+      otherTourCharges: basePrice - adults * (adultPrice ?? 0) - children * (childPrice ?? 0),
       agentRate: Number(b.agent_commission_percentage ?? 0),
       tourPrice: basePrice > 0 ? basePrice : prev.tourPrice,
       addonsTotal: addons,
@@ -400,7 +425,9 @@ export default function InvoiceTemplatesPage() {
         recipient_address: recAddr,
         recipient_email: recEmail,
         recipient_phone: recPhone,
-        tour_price: sampleData.tourPrice.toString(),
+        tour_price: tourPrice.toFixed(2),
+        ...(isReserve && sampleData.adultPrice != null ? { adult_unit_price: sampleData.adultPrice.toFixed(2) } : {}),
+        ...(isReserve && sampleData.childPrice != null ? { child_unit_price: sampleData.childPrice.toFixed(2) } : {}),
         addons_total: sampleData.addonsTotal.toString(),
         discount_total: sampleData.discountTotal.toString(),
         tax_amount: sampleData.taxAmount.toString(),
@@ -433,7 +460,14 @@ export default function InvoiceTemplatesPage() {
   const currentTemplate = TEMPLATES[activeTemplate];
 
   // Calculated dynamic amounts
-  const calculatedBookingTotal = Math.max(0, sampleData.tourPrice + sampleData.addonsTotal - sampleData.discountTotal);
+  const passengerRates = [
+    { key: "adultPrice", label: "Adult price", count: sampleData.adults, price: sampleData.adultPrice },
+    { key: "childPrice", label: "Child price", count: sampleData.children, price: sampleData.childPrice },
+  ] as const;
+  const tourPrice = activeTemplate === "agent_reserve"
+    ? passengerRates.reduce((total, row) => total + row.count * Math.round((row.price ?? 0) * 100), Math.round(sampleData.otherTourCharges * 100)) / 100
+    : sampleData.tourPrice;
+  const calculatedBookingTotal = Math.max(0, tourPrice + sampleData.addonsTotal - sampleData.discountTotal);
   const isAgent = currentTemplate.recipientType === "agent";
   const isReserve = activeTemplate === "agent_reserve";
   const isDeposit = activeTemplate === "customer_deposit";
@@ -630,6 +664,7 @@ export default function InvoiceTemplatesPage() {
                       Auto-Fill From Real Platform Booking
                     </span>
                     <select
+                      disabled={loadingRates}
                       onChange={(e) => handleSelectRealBooking(e.target.value)}
                       defaultValue=""
                       className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 outline-none focus:border-[#07566A]"
@@ -696,7 +731,8 @@ export default function InvoiceTemplatesPage() {
                         <span className="text-[10px] font-bold text-slate-500 uppercase">Tour Price</span>
                         <input
                           type="number"
-                          value={sampleData.tourPrice}
+                          readOnly={isReserve}
+                          value={tourPrice}
                           onChange={(e) => handleSampleChange("tourPrice", parseFloat(e.target.value) || 0)}
                           className="mt-0.5 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-800 outline-none focus:border-[#07566A]"
                         />
@@ -731,6 +767,15 @@ export default function InvoiceTemplatesPage() {
                           className="mt-0.5 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-800 outline-none focus:border-[#07566A]"
                         />
                       </label>
+                      {isReserve && passengerRates.map(row => (
+                        <label key={row.key} className="block">
+                          <span className="text-[10px] font-bold text-slate-500 uppercase">{row.label}</span>
+                          <input type="number" min="0" step="0.01" placeholder="Unavailable"
+                            disabled={row.price == null} value={row.price ?? ""}
+                            onChange={e => handleSampleChange(row.key, Math.max(0, Number(e.target.value)))}
+                            className="mt-0.5 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs" />
+                        </label>
+                      ))}
                       {isReserve && <label className="block">
                         <span className="text-[10px] font-bold text-slate-500 uppercase">Sample agent commission (%)</span>
                         <input type="number" min="0" max="100" step="0.01" value={sampleData.agentRate}
@@ -1330,10 +1375,17 @@ export default function InvoiceTemplatesPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-200 bg-white text-slate-700">
+                        {isReserve && passengerRates.map(row => row.count > 0 && row.price != null && (
+                          <tr key={row.key}>
+                            <td className="px-3 py-2">{row.label} ({formatMoney(row.price)} each)</td>
+                            <td className="px-3 py-2">{row.count}</td>
+                            <td className="px-3 py-2 text-right font-medium">{formatMoney(row.count * Math.round(row.price * 100) / 100)}</td>
+                          </tr>
+                        ))}
                         <tr>
                           <td className="px-3 py-2">Total Tour Price</td>
                           <td className="px-3 py-2">{sampleData.adults + sampleData.children} travellers</td>
-                          <td className="px-3 py-2 text-right font-medium">{formatMoney(sampleData.tourPrice)}</td>
+                          <td className="px-3 py-2 text-right font-medium">{formatMoney(tourPrice)}</td>
                         </tr>
                         {sampleData.addonsTotal > 0 && (
                           <tr>
